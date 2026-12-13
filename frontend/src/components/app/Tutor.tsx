@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import {
   ArrowUp,
   BookOpen,
-  Copy,
   Download,
   Mic,
   MicOff,
@@ -23,7 +22,7 @@ import { BETA_NOTE, EXPLAIN_LANGUAGES, isBetaLanguage, normalizeLanguage, policy
 import { AnswerMarkdown } from "../workspace/AnswerMarkdown";
 import { useApp } from "./state";
 import { QuizRunner, QuizSetup } from "./quiz";
-import { Button, Confirm, IconButton, Select, Spinner, cn } from "./ui";
+import { Button, Confirm, CopyButton, IconButton, Select, cn } from "./ui";
 
 type StreamEvent = {
   type: "delta" | "replace" | "done" | "error";
@@ -315,15 +314,6 @@ export default function Tutor() {
     }
   };
 
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast("Copied.");
-    } catch {
-      toast("Clipboard isn't available. Select the text to copy it.");
-    }
-  };
-
   const working = !!busy[key];
   return (
     <div className="flex h-full flex-col">
@@ -412,7 +402,7 @@ export default function Tutor() {
         <>
           <div ref={log} className="scroll-area flex-1 px-3 py-3" aria-live="polite">
             {!messages.length && (
-              <div className="flex h-full flex-col justify-end gap-3 pb-1">
+              <div className="animate-in flex h-full flex-col justify-end gap-3 pb-1">
                 <div>
                   <p className="text-base font-semibold">
                     {doc ? `Ask about ${doc.title}` : space ? `Ask about ${space.name}` : "Ask about your material"}
@@ -421,14 +411,14 @@ export default function Tutor() {
                     Answers come from your own sources and link to the page they used.
                   </p>
                 </div>
-                <div className="flex flex-col gap-1.5">
+                <div className="stagger flex flex-col gap-1.5">
                   {PROMPTS.map(([label, prompt]) => (
                     <button
                       key={label}
                       type="button"
                       disabled={policyOff}
                       onClick={() => void send(prompt)}
-                      className="rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft disabled:opacity-50"
+                      className="transition-ui press rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft active:bg-selected disabled:opacity-50"
                     >
                       {label}
                     </button>
@@ -437,7 +427,7 @@ export default function Tutor() {
                     type="button"
                     disabled={!doc || doc.status !== "Ready"}
                     onClick={() => setQuizSetup(true)}
-                    className="rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft disabled:opacity-50"
+                    className="transition-ui press rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft active:bg-selected disabled:opacity-50"
                   >
                     Quiz me on this source
                   </button>
@@ -449,19 +439,29 @@ export default function Tutor() {
                 message.role === "user" ? (
                   <div
                     key={message.id}
-                    className="max-w-[88%] self-end rounded-md rounded-br-sm bg-subtle px-3 py-2 text-base whitespace-pre-wrap"
+                    className="animate-in max-w-[88%] self-end rounded-md rounded-br-sm bg-subtle px-3 py-2 text-base whitespace-pre-wrap"
                   >
                     {message.text}
                   </div>
                 ) : (
-                  <article key={message.id} className="group min-w-0">
+                  <article key={message.id} className="animate-in group min-w-0">
                     {!message.text && working ? (
                       <p className="flex items-center gap-2 text-sm text-ink-3">
-                        <Spinner size={13} />
+                        <span className="typing-dots" aria-hidden>
+                          <i />
+                          <i />
+                          <i />
+                        </span>
                         Reading your sources
                       </p>
                     ) : (
-                      <div className={cn("prose-folio", message.error && "text-danger")}>
+                      <div
+                        className={cn(
+                          "prose-folio",
+                          message.error && "text-danger",
+                          working && index === messages.length - 1 && !message.error && "caret",
+                        )}
+                      >
                         <AnswerMarkdown
                           text={message.text}
                           citations={message.citations}
@@ -470,13 +470,13 @@ export default function Tutor() {
                       </div>
                     )}
                     {!!message.citations?.length && (
-                      <div className="mt-2 flex flex-col gap-1">
+                      <div className="animate-fade mt-2 flex flex-col gap-1">
                         {message.citations.map((citation, at) => (
                           <button
                             key={`${citation.documentId}:${at}`}
                             type="button"
                             onClick={() => app.showSource(citation.documentId, citation.page)}
-                            className="flex items-start gap-2 rounded-sm border border-line px-2 py-1.5 text-left hover:border-accent hover:bg-accent-soft"
+                            className="transition-ui press flex items-start gap-2 rounded-sm border border-line px-2 py-1.5 text-left hover:border-accent hover:bg-accent-soft active:bg-selected"
                           >
                             <BookOpen size={13} className="mt-0.5 shrink-0 text-accent" />
                             <span className="min-w-0">
@@ -496,7 +496,7 @@ export default function Tutor() {
                     {explained[message.id] && !message.error && !message.cancelled && message.text && !(working && index === messages.length - 1) && (
                       <p className="mt-2 flex items-center gap-2 text-xs text-ink-3">
                         {rated[message.id] ? (
-                          "Thanks, noted."
+                          <span className="animate-pop">Thanks, noted.</span>
                         ) : (
                           <>
                             <span>Was this explanation clear?</span>
@@ -554,9 +554,9 @@ export default function Tutor() {
                               <NotebookPen size={13} />
                               Add to note
                             </Button>
-                            <IconButton label="Copy" onClick={() => void copy(message.text)}>
-                              <Copy size={13} />
-                            </IconButton>
+                            <CopyButton iconOnly text={message.text} onError={() => toast("Clipboard isn't available. Select the text to copy it.")}>
+                              Copy
+                            </CopyButton>
                             <IconButton
                               label="Read aloud"
                               onClick={() => {
@@ -589,14 +589,14 @@ export default function Tutor() {
             }}
           >
             {messages.length > 0 && (
-              <div className="mb-2 flex gap-1.5 overflow-x-auto">
+              <div className="animate-fade mb-2 flex gap-1.5 overflow-x-auto">
                 {PROMPTS.slice(0, 3).map(([label, prompt]) => (
                   <button
                     key={label}
                     type="button"
                     disabled={working || policyOff}
                     onClick={() => void send(input.trim() ? `${label}: ${input.trim()}` : prompt)}
-                    className="h-6 shrink-0 rounded-full border border-line px-2 text-xs text-ink-2 hover:border-accent hover:text-accent disabled:opacity-50"
+                    className="transition-ui press h-6 shrink-0 rounded-full border border-line px-2 text-xs text-ink-2 hover:border-accent hover:text-accent disabled:opacity-50"
                   >
                     {label}
                   </button>
@@ -605,13 +605,13 @@ export default function Tutor() {
                   type="button"
                   disabled={!doc || doc.status !== "Ready"}
                   onClick={() => setQuizSetup(true)}
-                  className="h-6 shrink-0 rounded-full border border-line px-2 text-xs text-ink-2 hover:border-accent hover:text-accent disabled:opacity-50"
+                  className="transition-ui press h-6 shrink-0 rounded-full border border-line px-2 text-xs text-ink-2 hover:border-accent hover:text-accent disabled:opacity-50"
                 >
                   Quiz me
                 </button>
               </div>
             )}
-            <div className="flex items-end gap-1 rounded-md border border-line-strong bg-surface p-1 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+            <div className="flex items-end gap-1 rounded-md border border-line-strong bg-surface p-1 transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_16%,transparent)]">
               <textarea
                 ref={box}
                 value={input}
@@ -642,7 +642,7 @@ export default function Tutor() {
                   type="submit"
                   aria-label="Send"
                   disabled={policyOff || !input.trim()}
-                  className="flex size-7 items-center justify-center rounded-sm bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-40"
+                  className="transition-ui press-sm flex size-7 items-center justify-center rounded-sm bg-accent text-on-accent hover:bg-accent-hover disabled:scale-90 disabled:opacity-40"
                 >
                   <ArrowUp size={15} />
                 </button>

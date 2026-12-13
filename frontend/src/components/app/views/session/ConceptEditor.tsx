@@ -167,7 +167,7 @@ export default function ConceptEditor({
   };
 
   return (
-    <Card className="p-4">
+    <Card className="animate-in p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-auto text-base font-medium">Edit concepts</h3>
         <Button busy={busy} onClick={() => void suggest()}>
@@ -187,7 +187,7 @@ export default function ConceptEditor({
             const shared = item.origin === "shared";
             const builds = item.prereqs.map((id) => byId.get(id)?.name).filter(Boolean) as string[];
             return (
-              <li key={item.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <li key={item.id} className="animate-in flex flex-wrap items-center gap-2 px-3 py-2 transition-colors duration-150 hover:bg-hover/60">
                 <Input
                   aria-label={`Name of concept ${at + 1}`}
                   value={item.name}
@@ -215,11 +215,12 @@ export default function ConceptEditor({
                           <li key={other.id}>
                             <label
                               className={cn(
-                                "flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-sm hover:bg-hover",
+                                "flex min-h-8 cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-sm transition-colors duration-150 hover:bg-hover active:bg-selected",
                               )}
                             >
                               <input
                                 type="checkbox"
+                                className="accent-accent"
                                 checked={item.prereqs.includes(other.id)}
                                 onChange={() => toggle(item, other)}
                               />

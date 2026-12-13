@@ -13,7 +13,7 @@ import {
 import { courseConcepts, matchConcept, quizRef, recordAttempt } from "../workspace/learning";
 import { extractTopics } from "../workspace/study";
 import { useApp } from "./state";
-import { Badge, Button, Dialog, Field, Input, Notice, Select, cn } from "./ui";
+import { Badge, Button, Collapse, CountUp, Dialog, Field, Input, Notice, Select, cn } from "./ui";
 
 export function cardFromQuestion(question: Question, spaceId: string, topic?: string): Card {
   return {
@@ -332,11 +332,11 @@ export function QuizRunner({
 
   if (finished)
     return (
-      <div className={cn("flex flex-col gap-4", compact ? "p-3" : "")}>
+      <div className={cn("stagger flex flex-col gap-4", compact ? "p-3" : "")}>
         <div className="rounded-md border border-line bg-surface p-5 text-center">
           <p className="text-xs font-medium text-ink-3">{order ? "Second attempt" : "Quiz complete"}</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">
-            {correct.length}/{items.length}
+            <CountUp value={correct.length} />/{items.length}
           </p>
           <p className="mt-1 text-sm text-ink-2">
             {missed.length
@@ -386,10 +386,14 @@ export function QuizRunner({
         </div>
         <ol className="flex flex-col gap-2">
           {items.map(({ question: item, index }, at) => (
-            <li key={index} className="flex gap-2 rounded-md border border-line bg-surface p-3 text-sm">
+            <li
+              key={index}
+              className="animate-in flex gap-2 rounded-md border border-line bg-surface p-3 text-sm transition-colors duration-150 hover:border-line-strong"
+              style={{ animationDelay: `${Math.min(at, 10) * 35 + 120}ms` }}
+            >
               <span
                 className={cn(
-                  "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-white",
+                  "animate-pop mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-white",
                   item.selectedIndex === item.correctIndex ? "bg-success" : "bg-danger",
                 )}
               >
@@ -415,7 +419,7 @@ export function QuizRunner({
             <span
               key={item.index}
               className={cn(
-                "h-1 flex-1 rounded-full",
+                "h-1 flex-1 rounded-full transition-colors duration-300",
                 item.question.selectedIndex === undefined
                   ? at === position
                     ? "bg-ink-3"
@@ -427,7 +431,7 @@ export function QuizRunner({
             />
           ))}
         </div>
-        <span className="text-xs text-ink-3 tabular-nums">
+        <span key={position} className="animate-bump text-xs text-ink-3 tabular-nums">
           {position + 1}/{items.length}
         </span>
         {onClose && (
@@ -436,9 +440,10 @@ export function QuizRunner({
           </Button>
         )}
       </div>
+      <div key={position} className="animate-slide-left flex flex-col gap-4">
       <div>
         {quiz.topic && <Badge className="mb-2">{quiz.topic}</Badge>}
-        <h3 className={cn("font-semibold", compact ? "text-base" : "text-md")}>{question.prompt}</h3>
+        <h3 className={cn("font-semibold", compact ? "text-base" : "text-md tracking-[-0.01em]")}>{question.prompt}</h3>
       </div>
       <div className="flex flex-col gap-2">
         {question.options.map((option, optionIndex) => {
@@ -451,19 +456,19 @@ export function QuizRunner({
               disabled={chosen !== undefined}
               onClick={() => choose(current.index, question, optionIndex)}
               className={cn(
-                "flex items-start gap-3 rounded-md border px-3 py-2.5 text-left text-base transition-colors",
+                "transition-ui flex items-start gap-3 rounded-md border px-3 py-2.5 text-left text-base",
                 right
-                  ? "border-success bg-success-soft"
+                  ? "animate-ring border-success bg-success-soft [--ring-color:var(--success)]"
                   : wrong
-                    ? "border-danger bg-danger-soft"
+                    ? "animate-shake border-danger bg-danger-soft"
                     : chosen === undefined
-                      ? "border-line bg-surface hover:border-accent hover:bg-accent-soft"
+                      ? "press border-line bg-surface shadow-xs hover:border-accent hover:bg-accent-soft active:bg-selected"
                       : "border-line bg-surface opacity-60",
               )}
             >
               <span
                 className={cn(
-                  "mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                  "transition-ui mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
                   right
                     ? "border-success bg-success text-white"
                     : wrong
@@ -471,15 +476,16 @@ export function QuizRunner({
                       : "border-line-strong text-ink-2",
                 )}
               >
-                {right ? <Check size={12} /> : wrong ? <X size={12} /> : String.fromCharCode(65 + optionIndex)}
+                {right ? <Check size={12} className="animate-pop" /> : wrong ? <X size={12} className="animate-pop" /> : String.fromCharCode(65 + optionIndex)}
               </span>
               <span className="flex-1">{option}</span>
             </button>
           );
         })}
       </div>
-      {chosen !== undefined && (
-        <div className="animate-in rounded-md border border-line bg-subtle p-3">
+      <Collapse open={chosen !== undefined}>
+        {chosen !== undefined && (
+        <div className="rounded-md border border-line bg-subtle p-3">
           <p className={cn("text-sm font-semibold", chosen === question.correctIndex ? "text-success" : "text-danger")}>
             {chosen === question.correctIndex ? "Correct" : "Not quite"}
           </p>
@@ -492,7 +498,7 @@ export function QuizRunner({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+              className="transition-ui press inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
               onClick={() => app.showSource(question.sourceDocumentId, question.sourcePage)}
             >
               <BookOpen size={14} />
@@ -508,7 +514,9 @@ export function QuizRunner({
             </Button>
           </div>
         </div>
-      )}
+        )}
+      </Collapse>
+      </div>
     </div>
   );
 }

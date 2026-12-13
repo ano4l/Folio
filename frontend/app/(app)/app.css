@@ -32,8 +32,17 @@
   --mark: rgba(250, 204, 21, 0.45);
   --paper: #ffffff;
   --overlay: rgba(23, 47, 44, 0.4);
-  --pop-shadow: 0 8px 28px rgba(23, 47, 44, 0.14), 0 2px 6px rgba(23, 47, 44, 0.06);
+  --pop-shadow: 0 0 0 1px rgba(23, 47, 44, 0.05), 0 2px 4px rgba(23, 47, 44, 0.05), 0 12px 32px rgba(23, 47, 44, 0.14);
+  --raise-shadow: 0 1px 2px rgba(23, 47, 44, 0.05), 0 6px 16px rgba(23, 47, 44, 0.08);
+  --xs-shadow: 0 1px 2px rgba(23, 47, 44, 0.06);
   --side: #172f2c;
+  /* Motion: three speeds, one family of curves. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --fast: 120ms;
+  --base: 180ms;
+  --slow: 280ms;
   color-scheme: light;
 }
 [data-theme="dark"] {
@@ -62,7 +71,9 @@
   --mark: rgba(250, 204, 21, 0.3);
   --paper: #1b2826;
   --overlay: rgba(0, 0, 0, 0.6);
-  --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --pop-shadow: 0 0 0 1px rgba(194, 212, 181, 0.08), 0 2px 6px rgba(0, 0, 0, 0.3), 0 14px 36px rgba(0, 0, 0, 0.5);
+  --raise-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.35);
+  --xs-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   --side: #0b1211;
   color-scheme: dark;
 }
@@ -89,9 +100,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-newsreader), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -133,6 +144,15 @@
   --text-lg--line-height: 28px;
   --text-xl: 28px;
   --text-xl--line-height: 34px;
+  --text-2xl: 40px;
+  --text-2xl--line-height: 44px;
+
+  /* Every transition utility uses the house curve unless it says otherwise. */
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: var(--ease);
+  --ease-out: var(--ease);
+  --ease-in-out: var(--ease-soft);
+  --ease-spring: var(--spring);
 
   --radius-*: initial;
   --radius-sm: 6px;
@@ -141,6 +161,8 @@
 
   --shadow-*: initial;
   --shadow-pop: var(--pop-shadow);
+  --shadow-raise: var(--raise-shadow);
+  --shadow-xs: var(--xs-shadow);
 }
 
 @layer base {
@@ -154,8 +176,20 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 20px;
+    letter-spacing: -0.006em;
+    font-feature-settings: "calt", "cv05", "ss03";
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   button,
   [role="button"],
@@ -166,8 +200,17 @@
     cursor: default;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Controls carry their own ring. */
+  :is(input, textarea, select):focus-visible {
+    outline: none;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
   }
   ::selection {
     background: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -176,11 +219,24 @@
     scrollbar-width: thin;
     scrollbar-color: var(--line-strong) transparent;
   }
+  /* With a mouse, scrollbars show only while the pointer is over the thing
+     that scrolls. Touch screens keep their own. */
+  @media (hover: hover) and (pointer: fine) {
+    * {
+      scrollbar-color: transparent transparent;
+    }
+    *:hover,
+    *:focus-within {
+      scrollbar-color: var(--line-strong) transparent;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -263,9 +319,19 @@
     vertical-align: 1px;
     white-space: nowrap;
   }
+  .source-chip {
+    transition:
+      background-color var(--fast) var(--ease),
+      color var(--fast) var(--ease),
+      transform var(--fast) var(--ease);
+  }
   button.source-chip:hover {
     background: var(--accent);
     color: var(--on-accent);
+    transform: translateY(-1px);
+  }
+  button.source-chip:active {
+    transform: scale(0.94);
   }
   .source-chip.unavailable {
     background: var(--subtle);
@@ -326,7 +392,7 @@
   }
   .bn-container [data-content-type="heading"] {
     font-family: var(--font-sans);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.018em;
   }
   .bn-container .bn-block-outer {
     line-height: 24px;
@@ -356,22 +422,73 @@
   overflow: hidden;
 }
 
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* Small, quick and from the place the thing came from. Nothing loops  */
+/* unless it is waiting on something.                                  */
+/* ------------------------------------------------------------------ */
 @keyframes folio-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(6px);
   }
 }
 @keyframes folio-fade {
   from {
     opacity: 0;
   }
+}
+@keyframes folio-fade-out {
   to {
-    opacity: 1;
+    opacity: 0;
+  }
+}
+@keyframes folio-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes folio-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes folio-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes folio-sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+@keyframes folio-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes folio-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes folio-toast {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+}
+@keyframes folio-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
   }
 }
 @keyframes folio-spin {
@@ -379,14 +496,310 @@
     transform: rotate(360deg);
   }
 }
+@keyframes folio-shake {
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+@keyframes folio-bump {
+  40% {
+    transform: scale(1.06);
+  }
+}
+@keyframes folio-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring-color, var(--success)) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+@keyframes folio-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes folio-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes folio-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes folio-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes folio-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@keyframes folio-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes folio-flip {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-14deg) translateY(-4px);
+  }
+}
+@keyframes folio-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes folio-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Entrances */
 @utility animate-in {
-  animation: folio-in 0.16s ease-out;
+  animation: folio-in var(--slow) var(--ease) both;
 }
 @utility animate-fade {
-  animation: folio-fade 0.14s ease-out;
+  animation: folio-fade var(--base) var(--ease) both;
+}
+@utility animate-pop {
+  animation: folio-pop var(--base) var(--ease) both;
+}
+@utility animate-sheet {
+  animation: folio-sheet 240ms var(--ease) both;
+}
+@utility animate-slide-left {
+  animation: folio-slide-left var(--slow) var(--ease) both;
+}
+@utility animate-slide-right {
+  animation: folio-slide-right var(--slow) var(--ease) both;
+}
+@utility animate-flip {
+  animation: folio-flip 320ms var(--ease) both;
+  transform-origin: top center;
+}
+@utility animate-toast {
+  animation: folio-toast 260ms var(--spring) both;
+}
+/* Feedback */
+@utility animate-shake {
+  animation: folio-shake 320ms var(--ease-soft);
+}
+@utility animate-bump {
+  animation: folio-bump 260ms var(--ease);
+}
+@utility animate-ring {
+  animation: folio-ring 600ms var(--ease) both;
+}
+@utility animate-grow {
+  animation: folio-grow 700ms var(--ease) both;
+  transform-origin: left center;
+}
+@utility animate-grow-y {
+  animation: folio-grow-y 600ms var(--ease) both;
+  transform-origin: center bottom;
+}
+@utility animate-float {
+  animation: folio-float 3.2s ease-in-out infinite;
 }
 @utility animate-spin-slow {
-  animation: folio-spin 0.9s linear infinite;
+  animation: folio-spin 0.8s linear infinite;
+}
+/* A check mark or line that draws itself: set stroke-dasharray and
+   stroke-dashoffset to the path length on the element. */
+@utility animate-draw {
+  animation: folio-draw 320ms var(--ease) 60ms forwards;
+}
+/* The text cursor at the end of an answer that is still arriving. */
+@utility caret {
+  &::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 2px;
+    vertical-align: -0.18em;
+    border-radius: 1px;
+    background: var(--accent);
+    animation: folio-caret 1s steps(1) infinite;
+  }
+}
+
+/* One property list for anything that reacts to the pointer. */
+@utility transition-ui {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter;
+  transition-duration: var(--fast);
+  transition-timing-function: var(--ease);
+}
+/* Pressing something moves it. */
+@utility press {
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+@utility press-sm {
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+}
+/* A card or row that can be opened: rises a little under the pointer. */
+@utility lift {
+  transition-property: transform, box-shadow, border-color, background-color;
+  transition-duration: var(--base);
+  transition-timing-function: var(--ease);
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--raise-shadow);
+      border-color: var(--line-strong);
+    }
+  }
+  &:active {
+    transform: translateY(0) scale(0.995);
+    box-shadow: var(--xs-shadow);
+    transition-duration: 80ms;
+  }
+}
+/* Children arrive one after another. Works for the first twelve. */
+@utility stagger {
+  & > * {
+    animation: folio-in var(--slow) var(--ease) both;
+  }
+  & > *:nth-child(1) { animation-delay: 0ms; }
+  & > *:nth-child(2) { animation-delay: 35ms; }
+  & > *:nth-child(3) { animation-delay: 70ms; }
+  & > *:nth-child(4) { animation-delay: 105ms; }
+  & > *:nth-child(5) { animation-delay: 140ms; }
+  & > *:nth-child(6) { animation-delay: 175ms; }
+  & > *:nth-child(7) { animation-delay: 210ms; }
+  & > *:nth-child(8) { animation-delay: 245ms; }
+  & > *:nth-child(9) { animation-delay: 280ms; }
+  & > *:nth-child(10) { animation-delay: 315ms; }
+  & > *:nth-child(11) { animation-delay: 350ms; }
+  & > *:nth-child(n + 12) { animation-delay: 385ms; }
+}
+/* Height that opens and closes: put data-open on the element and wrap its
+   content in one child. */
+@utility collapse-y {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--slow) var(--ease),
+    opacity var(--base) var(--ease);
+  & > * {
+    overflow: hidden;
+    min-height: 0;
+  }
+  &[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+/* Loading placeholder. Give it a size and a radius. */
+@utility skeleton {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--subtle) 0%,
+    color-mix(in srgb, var(--subtle) 55%, var(--surface)) 50%,
+    var(--subtle) 100%
+  );
+  background-size: 200% 100%;
+  animation: folio-shimmer 1.4s linear infinite;
+}
+/* An underline that grows from the left under a text link. */
+@utility link-line {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 1px;
+  transition: background-size var(--base) var(--ease);
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 1px;
+  }
+}
+/* A soft edge that tells you a list scrolls. */
+@utility fade-edges-y {
+  mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+}
+
+/* Menus, popovers, tooltips, dialogs: in from where they came from, out
+   the same way. Radix keeps the element mounted while the exit plays. */
+.pop[data-state="open"],
+.pop[data-state="delayed-open"],
+.pop[data-state="instant-open"] {
+  animation: folio-pop var(--base) var(--ease) both;
+}
+.pop[data-state="closed"] {
+  animation: folio-pop-out var(--fast) var(--ease-soft) both;
+}
+.sheet[data-state="open"] {
+  animation: folio-sheet 240ms var(--ease) both;
+}
+.sheet[data-state="closed"],
+.sheet.ghost {
+  animation: folio-sheet-out 140ms var(--ease-soft) both;
+}
+.scrim[data-state="open"] {
+  animation: folio-fade var(--base) var(--ease) both;
+}
+.scrim[data-state="closed"],
+.scrim.ghost {
+  animation: folio-fade-out 160ms var(--ease-soft) both;
+}
+.toast.ghost {
+  animation: folio-toast-out 160ms var(--ease-soft) both;
+}
+.ghost {
+  pointer-events: none;
+}
+
+/* Light to dark and back: a short cross-fade of the whole page. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-soft);
+}
+
+/* Three dots while the tutor is thinking. */
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.typing-dots > i {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: folio-dot 1.2s ease-in-out infinite;
+}
+.typing-dots > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing-dots > i:nth-child(3) {
+  animation-delay: 0.3s;
 }
 
 /* Unlayered and more specific than the editor's own light and dark themes,
@@ -411,18 +824,21 @@
   --bn-border-radius: 6px;
 }
 
-/* Instrument Serif ships in one weight. Unlayered so it wins over weight
-   utilities: a synthesised bold would spoil the letterforms. */
+/* Headlines: Newsreader at its regular weight, drawn for the size it is set
+   at. Unlayered so it wins over weight utilities. */
 .font-display {
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-weight: 420;
+  letter-spacing: -0.018em;
+  font-optical-sizing: auto;
+  font-feature-settings: "liga", "kern", "onum" 0;
 }
 /* Small mono label above a title, e.g. TUE, 28 JAN. */
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 12px;
   line-height: 16px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--ink-3);
 }

@@ -1,19 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
+import { Inter, Newsreader } from "next/font/google";
 
-const serif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
+// Interface and body. Variable, with the optical-size axis so 12px labels and
+// 28px headings are each drawn for their size.
+const sans = Inter({
   subsets: ["latin"],
-  variable: "--font-instrument-serif",
+  axes: ["opsz"],
+  variable: "--font-inter",
   display: "swap",
 });
-const plexMono = IBM_Plex_Mono({
-  weight: ["400", "500"],
+// Headlines and statements. Variable weight and optical size, with true italics.
+const serif = Newsreader({
   subsets: ["latin"],
-  variable: "--font-plex-mono",
+  style: ["normal", "italic"],
+  axes: ["opsz"],
+  variable: "--font-newsreader",
   display: "swap",
 });
 
@@ -41,7 +43,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-ZA"
-      className={`${GeistSans.variable} ${GeistMono.variable} ${serif.variable} ${plexMono.variable}`}
+      className={`${sans.variable} ${GeistMono.variable} ${serif.variable}`}
       suppressHydrationWarning
     >
       <head>

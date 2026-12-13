@@ -11,7 +11,7 @@ The web app uses Next.js App Router, React, TypeScript and Tailwind CSS. Signed-
 | `/s/[spaceId]/notes/[noteId]` | Block note editor |
 | `/planner`, `/settings` | Tasks and calendar; account, sync and appearance |
 
-Design tokens (colour, type scale, radii, light and dark themes) are defined once in `app/(app)/app.css` and exposed as Tailwind utilities. Shared primitives are in `src/components/app/ui/`. Fonts are bundled under `public/fonts/` or loaded from the `geist` package. `/admin` keeps the earlier `FolioApp` and its stylesheet, now `app/admin/admin.css`.
+Design tokens (colour, type scale, radii, light and dark themes) are defined once in `app/(app)/app.css` and exposed as Tailwind utilities. Shared primitives are in `src/components/app/ui/`. Fonts are loaded in `app/layout.tsx`: Inter and Newsreader through `next/font/google` (fetched at build time and self-hosted) and Geist Mono from the `geist` package. `/admin` keeps the earlier `FolioApp` and its stylesheet, now `app/admin/admin.css`.
 
 ## API
 
@@ -41,7 +41,7 @@ See [development](DEVELOPMENT.md), [deployment](VERCEL_SUPABASE.md), and [testin
 
 ## Identity
 
-The brand is "folio." (lowercase, with the full stop). Colours: Deep Acacia `#172F2C` (brand surfaces, primary actions), Living Sage `#C2D4B5` (selection, progress), African Copper `#D19A72` (deadlines and one emphasised word), Archive `#F0ECE2` (canvas), Obsidian `#222624` (text). Type: Instrument Serif for headlines (`font-display`, always weight 400), Geist for the interface, IBM Plex Mono for dates, codes and marks (`eyebrow` for small uppercase labels). Tokens live in `app/(app)/app.css`; the `side` class re-points them so anything inside a Deep Acacia surface (the sidebar, the session card on Today, the sign-in panel) picks the right contrast without its own colours. The logo mark in `AppRoot.tsx` and `public/icon.svg` is a vector redraw of the brand sheet, not the original artwork. The user-facing word for a space is "course".
+The brand is "folio." (lowercase, with the full stop). Colours: Deep Acacia `#172F2C` (brand surfaces, primary actions), Living Sage `#C2D4B5` (selection, progress), African Copper `#D19A72` (deadlines and one emphasised word), Archive `#F0ECE2` (canvas), Obsidian `#222624` (text). Type: Newsreader for headlines (`font-display`, a variable serif drawn for the size it is set at), Inter for the interface, Geist Mono for dates, codes and marks (`eyebrow` for small uppercase labels). The phone app still bundles the earlier pair, Instrument Serif and IBM Plex Mono. Tokens live in `app/(app)/app.css`; the `side` class re-points them so anything inside a Deep Acacia surface (the sidebar, the session card on Today, the sign-in panel) picks the right contrast without its own colours. The logo mark in `AppRoot.tsx` and `public/icon.svg` is a vector redraw of the brand sheet, not the original artwork. The user-facing word for a space is "course".
 
 ## Study Loop
 
@@ -58,3 +58,17 @@ A student can publish a course's name, code and concept list (never documents, n
 ## Offline And Low Data
 
 `public/sw.js` (registered in production only) caches static assets and pages already visited; it never caches `/api/` or `/admin`. Course files can be downloaded for offline reading from Settings; they are stored on the device outside the encrypted study data. Low-data mode skips thumbnails and opens documents as text.
+
+## Motion and interaction
+
+Motion is defined once in the Motion section of `app/(app)/app.css` and used through utilities, so screens do not write their own keyframes. No animation library is installed.
+
+- Three speeds (`--fast` 120 ms, `--base` 180 ms, `--slow` 280 ms) and one family of curves (`--ease`, `--ease-soft`, `--spring`). Tailwind's `ease-out` and the default transition use the house curve; `ease-spring` overshoots slightly for small things.
+- Entrances: `animate-in`, `animate-fade`, `animate-pop`, `animate-sheet`, `animate-slide-left`, `animate-slide-right`, `animate-flip`, `animate-toast`, and `stagger` on a container.
+- Feedback: `animate-shake`, `animate-bump`, `animate-ring`, `animate-grow`, `animate-draw`, `caret`, `.typing-dots`, `skeleton`.
+- Pointer response: `transition-ui`, `press`, `press-sm`, `lift`, `link-line`.
+- Height: `collapse-y` with `data-open`, or the `Collapse` component.
+- Menus, popovers and tooltips use the class `pop` and grow from the control that opened them. Dialogs use `sheet` with a `scrim` behind. Most dialogs here are unmounted the moment they close, so `useGhostExit` (in `ui/`) leaves a short-lived copy behind to play the exit; `ghostExit` does the same for the command palette and toasts.
+- Shared pieces added for this: `SlideTabs` (underline slides to the active tab), `Segmented` (thumb slides), `Switch`, `Tick`, `Skeleton`, `SkeletonRows`, `Collapse`, `CountUp`, `Ring`, `CopyButton`, and `useSlider`, which measures the active child for any sliding indicator (the sidebar highlight uses it).
+- A new screen rises into place: `Shell.tsx` animates the page wrapper when the route changes, except between the tabs of one course.
+- `prefers-reduced-motion` turns every animation and transition off; the ghost copies and the page animation are skipped as well.

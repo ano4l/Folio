@@ -85,14 +85,14 @@ export default function Practice({ spaceId }: { spaceId: string }) {
     );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className="flex flex-col p-4">
+    <div className="stagger flex flex-col gap-6">
+      <div className="stagger grid gap-3 md:grid-cols-3">
+        <Card className="flex flex-col p-4 transition-shadow duration-200 hover:shadow-raise">
           <p className="flex items-center gap-2 text-sm font-medium text-ink-2">
             <Layers3 size={15} />
             Card review
           </p>
-          <p className="mt-2 text-lg font-semibold">
+          <p className="mt-2 text-lg font-semibold tracking-[-0.01em]">
             {due.length ? `${plural(due.length, "card")} due` : cards.length ? "All caught up" : "No cards yet"}
           </p>
           <p className="mt-0.5 text-sm text-ink-2">
@@ -110,7 +110,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
             </Button>
           </div>
         </Card>
-        <Card className="flex flex-col p-4">
+        <Card className="flex flex-col p-4 transition-shadow duration-200 hover:shadow-raise">
           <p className="flex items-center gap-2 text-sm font-medium text-ink-2">
             <ListChecks size={15} />
             Practice quiz
@@ -126,7 +126,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
             </Button>
           </div>
         </Card>
-        <Card className="flex flex-col p-4">
+        <Card className="flex flex-col p-4 transition-shadow duration-200 hover:shadow-raise">
           <p className="flex items-center gap-2 text-sm font-medium text-ink-2">
             <MessageSquareText size={15} />
             Explain it back
@@ -178,15 +178,16 @@ export default function Practice({ spaceId }: { spaceId: string }) {
             ]}
           />
         </div>
+        <div key={section} className="animate-fade">
         {section === "quizzes" &&
           (history.length ? (
-            <ul className="rounded-md border border-line bg-surface">
+            <ul className="overflow-hidden rounded-md border border-line bg-surface">
               {history.map((quiz) => {
                 const answered = quiz.questions.filter((item) => item.selectedIndex !== undefined),
                   correct = answered.filter((item) => item.selectedIndex === item.correctIndex).length,
                   complete = answered.length === quiz.questions.length;
                 return (
-                  <li key={quiz.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
+                  <li key={quiz.id} className="flex items-center gap-3 border-b border-line px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-medium">
                         {quiz.topic || app.documents.find((doc) => doc.id === quiz.documentId)?.title || "Quiz"}
@@ -197,7 +198,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
                       </p>
                     </div>
                     {complete ? (
-                      <span className="flex w-28 items-center gap-2">
+                      <span className="flex w-28 shrink-0 items-center gap-2">
                         <Meter
                           value={(correct / quiz.questions.length) * 100}
                           tone={correct / quiz.questions.length < 0.5 ? "danger" : correct / quiz.questions.length < 0.7 ? "amber" : "accent"}
@@ -242,7 +243,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
           (missed.length ? (
             <ul className="flex flex-col gap-2">
               {missed.slice(0, 40).map(({ quizId: id, index, question }) => (
-                <li key={`${id}:${index}`} className="rounded-md border border-line bg-surface p-3">
+                <li key={`${id}:${index}`} className="rounded-md border border-line bg-surface p-3 transition-colors duration-150 hover:border-line-strong">
                   <p className="text-base font-medium">{question.prompt}</p>
                   <p className="mt-1.5 flex items-start gap-2 text-sm text-danger">
                     <X size={14} className="mt-0.5 shrink-0" />
@@ -257,7 +258,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
                     <button
                       type="button"
                       onClick={() => app.showSource(question.sourceDocumentId, question.sourcePage)}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+                      className="transition-ui inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline active:opacity-70"
                     >
                       <BookOpen size={13} />
                       {question.sourceTitle}
@@ -290,9 +291,9 @@ export default function Practice({ spaceId }: { spaceId: string }) {
           ))}
         {section === "cards" &&
           (cards.length ? (
-            <ul className="rounded-md border border-line bg-surface">
+            <ul className="overflow-hidden rounded-md border border-line bg-surface">
               {cards.map((card) => (
-                <li key={card.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
+                <li key={card.id} className="flex items-center gap-3 border-b border-line px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base font-medium">{card.front}</p>
                     <p className="truncate text-sm text-ink-2">{card.back}</p>
@@ -324,6 +325,7 @@ export default function Practice({ spaceId }: { spaceId: string }) {
               Cards also come from quiz questions, highlighted passages and flashcard blocks in your notes.
             </Empty>
           ))}
+        </div>
       </section>
 
       <QuizSetup
@@ -495,8 +497,24 @@ export function Review({
 
   if (!card)
     return (
-      <div className="mx-auto max-w-md rounded-md border border-line bg-surface p-8 text-center">
-        <p className="text-lg font-semibold">{tally.done ? "Review complete" : "Nothing due"}</p>
+      <div className="animate-pop mx-auto max-w-md rounded-md border border-line bg-surface p-8 text-center">
+        {tally.done > 0 && (
+          <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-success-soft text-success [--ring-color:var(--success)] animate-ring">
+            <svg width="18" height="18" viewBox="0 0 12 12" fill="none" aria-hidden>
+              <path
+                d="M2.5 6.4 5 8.8l4.6-5.4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="11"
+                strokeDashoffset="11"
+                className="animate-draw"
+              />
+            </svg>
+          </span>
+        )}
+        <p className="text-lg font-semibold tracking-[-0.01em]">{tally.done ? "Review complete" : "Nothing due"}</p>
         <p className="mt-1 text-base text-ink-2">
           {tally.done
             ? `${plural(tally.done, "card")} reviewed, ${tally.recalled} recalled. They'll come back when they're due.`
@@ -512,26 +530,26 @@ export function Review({
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <div className="flex items-center gap-3">
         <Meter value={(position / queue.length) * 100} className="flex-1" />
-        <span className="text-xs text-ink-3 tabular-nums">
+        <span key={position} className="animate-bump text-xs text-ink-3 tabular-nums">
           {position + 1}/{queue.length}
         </span>
         <Button size="sm" variant="ghost" onClick={() => onDone(tally)}>
           {endLabel}
         </Button>
       </div>
-      <div className="rounded-md border border-line bg-surface">
+      <div key={card.id + ":" + position} className="animate-slide-left rounded-md border border-line bg-surface shadow-xs">
         <div className="px-6 py-8">
           {card.topic && <p className="mb-2 text-xs font-medium text-ink-3">{card.topic}</p>}
           <p className="text-md leading-7 font-medium whitespace-pre-wrap">{card.front}</p>
         </div>
         {shown ? (
-          <div className="animate-in border-t border-line px-6 py-6">
+          <div className="animate-flip border-t border-line px-6 py-6">
             <p className="text-base leading-6 whitespace-pre-wrap">{card.back}</p>
             {card.documentId && (
               <button
                 type="button"
                 onClick={() => app.showSource(card.documentId, card.sourcePage)}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+                className="transition-ui mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline active:opacity-70"
               >
                 <BookOpen size={13} />
                 {card.documentTitle}
@@ -542,14 +560,14 @@ export function Review({
         ) : null}
       </div>
       {shown ? (
-        <div className="grid grid-cols-4 gap-2">
+        <div className="stagger grid grid-cols-4 gap-2">
           {([1, 2, 3, 4] as Rating[]).map((rating) => (
             <button
               key={rating}
               type="button"
               onClick={() => rate(rating)}
               className={cn(
-                "flex flex-col items-center rounded-md border bg-surface px-2 py-2 transition-colors",
+                "transition-ui press flex min-h-11 flex-col items-center rounded-md border bg-surface px-2 py-2 shadow-xs active:bg-selected",
                 rating === 1
                   ? "border-line hover:border-danger hover:bg-danger-soft"
                   : rating === 3

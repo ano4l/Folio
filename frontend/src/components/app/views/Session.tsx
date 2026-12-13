@@ -13,12 +13,12 @@ import {
 import { newId, type Concept, type Space, type VaultDocument, type WorkspaceData } from "../../workspace/models";
 import { daysUntil, plural } from "../../workspace/study";
 import { useApp } from "../state";
-import { Badge, Button, Card, Empty, Meter, Notice, Segmented, Spinner } from "../ui";
+import { Badge, Button, Card, CountUp, Empty, Meter, Notice, Ring, Segmented, Skeleton, Spinner } from "../ui";
 import { Page } from "./docs";
 import { Review } from "./Practice";
 import Diagnostic from "./session/Diagnostic";
 import { PracticeStep, TeachStep, type TeachOutcome } from "./session/Steps";
-import { docsOf, findConcept, levelWord, masteryOf, moreAnswers, rangeWords, readyDocsOf } from "./session/shared";
+import { docsOf, findConcept, levelWord, masteryOf, moreAnswers, RangeBar, rangeWords, readyDocsOf } from "./session/shared";
 
 type Length = "10" | "20" | "30";
 type Run = { plan: SessionPlan; at: number; before: Snapshot | null };
@@ -86,15 +86,15 @@ function Picker({ unknown }: { unknown: boolean }) {
     <Page title="Study session" eyebrow="Courses" subtitle="Pick a course. The first one needs a session most.">
       {unknown && <Notice tone="amber">That course isn&apos;t in your workspace. Pick one below.</Notice>}
       {rows.length ? (
-        <Card className="divide-y divide-line">
+        <Card className="animate-fade divide-y divide-line overflow-hidden">
           {rows.map(({ space, plan, due, done, exam, idle }) => (
             <Link
               key={space.id}
               href={`/session?space=${space.id}`}
-              className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 hover:bg-hover"
+              className="group flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 transition-colors duration-150 hover:bg-hover active:bg-selected"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-base font-medium">{space.name}</p>
+                <p className="truncate text-base font-medium" title={space.name}>{space.name}</p>
                 <p className="mt-0.5 text-sm text-ink-2">{plan.reason}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -283,6 +283,7 @@ function Course({ space, startWithCheck }: { space: Space; startWithCheck: boole
           )}
         </div>
         <Meter value={(stepIndex / total) * 100} className="mb-6" />
+        <div key={`step-${stepIndex}`} className="animate-slide-left">
         {step.kind === "cards" && (
           <Review
             key={`cards-${stepIndex}`}
@@ -333,6 +334,7 @@ function Course({ space, startWithCheck }: { space: Space; startWithCheck: boole
             onDone={() => router.push("/today")}
           />
         )}
+        </div>
       </div>
     );
   }
@@ -344,12 +346,15 @@ function Course({ space, startWithCheck }: { space: Space; startWithCheck: boole
   const total = plan ? plan.steps.reduce((sum, step) => sum + stepMinutes(step), 0) : 0;
   return (
     <Page title="Study session" eyebrow={space.name} subtitle="One guided sitting: cards, a lesson, practice, then a wrap-up.">
-      <div className="flex max-w-2xl flex-col gap-4">
+      <div className="stagger flex max-w-2xl flex-col gap-4">
         {waiting && (
-          <p className="flex items-center gap-2 text-sm text-ink-2">
-            <Spinner size={13} />
-            Loading your documents. The plan may change when they arrive.
-          </p>
+          <div className="animate-fade flex flex-col gap-2">
+            <p className="flex items-center gap-2 text-sm text-ink-2">
+              <Spinner size={13} />
+              Loading your documents. The plan may change when they arrive.
+            </p>
+            <Skeleton className="h-3 w-2/3" />
+          </div>
         )}
         {app.documentError && !documents.length && (
           <Notice tone="amber">
@@ -411,10 +416,10 @@ function Course({ space, startWithCheck }: { space: Space; startWithCheck: boole
             </div>
             <ol className="mt-4 divide-y divide-line border-y border-line">
               {plan!.steps.map((step, at) => (
-                <li key={`${step.kind}-${at}`} className="flex items-center gap-3 py-2 text-base">
+                <li key={`${step.kind}-${at}`} className="animate-in flex items-center gap-3 py-2 text-base" style={{ animationDelay: `${at * 40}ms` }}>
                   <span className="eyebrow w-14 shrink-0">Step {at + 1}</span>
                   <span className="min-w-0 flex-1">{stepLabel(step, concepts)}</span>
-                  <span className="shrink-0 text-sm text-ink-3">about {stepMinutes(step)} min</span>
+                  <span className="shrink-0 text-sm text-ink-3 tabular-nums">about {stepMinutes(step)} min</span>
                 </li>
               ))}
             </ol>
@@ -433,7 +438,7 @@ function Course({ space, startWithCheck }: { space: Space; startWithCheck: boole
 
 function MissingConcept({ onNext }: { onNext: () => void }) {
   return (
-    <Card className="flex flex-col items-start gap-3 p-5">
+    <Card className="animate-in flex flex-col items-start gap-3 p-5">
       <p className="text-base">This concept is no longer in the course, so this step is skipped.</p>
       <Button variant="primary" onClick={onNext}>
         Continue
@@ -506,15 +511,46 @@ function Wrap({
         }. ${tomorrow.reason}`;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <p className="eyebrow">Wrap-up</p>
-        <h2 className="mt-1 font-display text-xl">Today&apos;s session is done</h2>
+    <div className="stagger flex flex-col gap-5">
+      <div className="flex items-center gap-4">
+        <Ring value={100} size={48} stroke={4} tone="success">
+          <svg width="18" height="18" viewBox="0 0 12 12" fill="none" aria-hidden className="text-success">
+            <path
+              d="M2.5 6.4 5 8.8l4.6-5.4"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray="11"
+              strokeDashoffset="11"
+              className="animate-draw [animation-delay:500ms]"
+            />
+          </svg>
+        </Ring>
+        <div>
+          <p className="eyebrow">Wrap-up</p>
+          <h2 className="mt-1 font-display text-xl">Today&apos;s session is done</h2>
+        </div>
       </div>
       <Card className="p-5">
         <h3 className="text-sm font-semibold text-ink-2">What you did</h3>
         {did.length ? (
           <ul className="mt-2 flex flex-col gap-1 text-base">
+            {(counts.cards > 0 || counts.questions > 0) && (
+              <li className="mb-1 flex gap-6 text-ink-2">
+                {counts.cards > 0 && (
+                  <span>
+                    <CountUp value={counts.cards} className="font-display text-xl text-ink" /> cards
+                  </span>
+                )}
+                {counts.questions > 0 && (
+                  <span>
+                    <CountUp value={counts.correct} className="font-display text-xl text-ink" /> of{" "}
+                    <CountUp value={counts.questions} className="text-ink" /> right
+                  </span>
+                )}
+              </li>
+            )}
             {did.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -527,6 +563,22 @@ function Wrap({
         <Card className="p-5">
           <h3 className="text-sm font-semibold text-ink-2">Where the focus topic stands</h3>
           <p className="mt-2 text-base">{movement}</p>
+          {before && after && (before.enough || after.enough) && (
+            <div className="mt-3 flex flex-col gap-2">
+              {before.enough && (
+                <div className="flex items-center gap-3">
+                  <span className="w-12 shrink-0 text-xs text-ink-3">Before</span>
+                  <RangeBar low={before.low} high={before.high} className="flex-1" />
+                </div>
+              )}
+              {after.enough && (
+                <div className="flex items-center gap-3">
+                  <span className="w-12 shrink-0 text-xs text-ink-3">Now</span>
+                  <RangeBar low={after.low} high={after.high} className="flex-1" />
+                </div>
+              )}
+            </div>
+          )}
           <p className="mt-2 text-xs text-ink-3">
             These are estimates from your answers, with a range because a few answers cannot be certain.
           </p>

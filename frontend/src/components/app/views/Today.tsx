@@ -39,7 +39,7 @@ import { sampleText, sampleTitle } from "../../workspace/sample";
 import { textPdf } from "../../workspace/exports";
 import { useApp } from "../state";
 import { QuizSetup } from "../quiz";
-import { Button, Card, Field, Input, Meter, SectionTitle, Spinner, cn } from "../ui";
+import { Button, Card, CountUp, Field, Input, Meter, SectionTitle, Skeleton, Tick, cn } from "../ui";
 import { Page } from "./docs";
 
 export const dueLabel = (due: string) => {
@@ -66,7 +66,7 @@ function QueueRow({
   action: ReactNode;
 }) {
   return (
-    <li className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
+    <li className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover">
       <span
         className={cn(
           "flex size-7 shrink-0 items-center justify-center rounded-sm",
@@ -157,8 +157,23 @@ export default function Today() {
 
   if (!data.spaces.length && !documents.length)
     return app.loading ? (
-      <div className="flex h-full items-center justify-center">
-        <Spinner />
+      <div role="status" aria-label="Loading" className="animate-fade mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-8">
+        <Skeleton className="mb-2 h-3 w-24" />
+        <Skeleton className="mb-6 h-7 w-64" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex flex-col gap-6">
+            <Skeleton className="h-28 rounded-md" />
+            <Skeleton className="h-48 rounded-md" />
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+              <Skeleton className="h-28 rounded-md" />
+              <Skeleton className="h-28 rounded-md" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-6">
+            <Skeleton className="h-40 rounded-md" />
+            <Skeleton className="h-32 rounded-md" />
+          </div>
+        </div>
       </div>
     ) : (
       <Onboarding />
@@ -190,7 +205,7 @@ export default function Today() {
       }
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="stagger flex min-w-0 flex-col gap-6">
           {session && sessionSpace && (
             <section className="side flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg bg-side px-5 py-5 text-ink">
               <div className="min-w-0 flex-1 basis-72">
@@ -202,9 +217,9 @@ export default function Today() {
                   {sessionDone ? "You finished a session for this course today. Another one is optional." : session.reason}
                 </p>
               </div>
-              <Button variant="primary" onClick={() => router.push(`/session?space=${session.spaceId}`)}>
+              <Button variant="primary" className="group" onClick={() => router.push(`/session?space=${session.spaceId}`)}>
                 {sessionDone ? "Study again" : "Start session"}
-                <ArrowRight size={15} />
+                <ArrowRight size={15} className="transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
               </Button>
             </section>
           )}
@@ -344,7 +359,7 @@ export default function Today() {
           {recents.length > 0 && (
             <section>
               <SectionTitle>Continue</SectionTitle>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+              <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
                 {recents.map(({ recent, doc, note }) => (
                   <button
                     key={`${recent.kind}:${recent.id}`}
@@ -354,7 +369,7 @@ export default function Today() {
                         ? app.openDoc(doc.id, recent.page ?? null)
                         : router.push(`/s/${note!.spaceId}/notes/${note!.id}`)
                     }
-                    className="flex items-start gap-3 rounded-md border border-line bg-surface p-3 text-left transition-colors hover:border-line-strong"
+                    className="lift flex items-start gap-3 rounded-md border border-line bg-surface p-3 text-left"
                   >
                     <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-sm bg-subtle text-ink-2">
                       {doc ? <FileText size={15} /> : <NotebookPen size={15} />}
@@ -389,12 +404,12 @@ export default function Today() {
               Courses
             </SectionTitle>
             {spaces.length ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+              <div className="stagger grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
                 {spaces.map(({ space, color, docs, notes, due, readiness }) => (
                   <Link
                     key={space.id}
                     href={`/s/${space.id}`}
-                    className="flex flex-col rounded-md border border-line bg-surface p-4 transition-colors hover:border-line-strong"
+                    className="lift flex flex-col rounded-md border border-line bg-surface p-4"
                   >
                     <span className="flex items-center gap-2">
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
@@ -429,7 +444,7 @@ export default function Today() {
               <button
                 type="button"
                 onClick={() => app.setDialog({ type: "space" })}
-                className="w-full rounded-md border border-dashed border-line-strong px-4 py-6 text-left hover:border-accent"
+                className="transition-ui press w-full rounded-md border border-dashed border-line-strong px-4 py-6 text-left hover:border-accent hover:bg-hover"
               >
                 <span className="text-base font-medium">Add a course</span>
                 <span className="block text-sm text-ink-2">
@@ -440,12 +455,12 @@ export default function Today() {
           </section>
         </div>
 
-        <aside className="flex flex-col gap-6">
+        <aside className="stagger flex flex-col gap-6">
           <section>
             <SectionTitle
               action={
-                <Link href="/planner" className="flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-                  Planner <ArrowRight size={13} />
+                <Link href="/planner" className="group flex items-center gap-1 text-sm text-ink-2 transition-colors duration-150 hover:text-ink">
+                  Planner <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               }
             >
@@ -455,13 +470,11 @@ export default function Today() {
               {week.length ? (
                 <ul>
                   {week.slice(0, 7).map((task) => (
-                    <li key={task.id} className="flex items-center gap-2 border-b border-line px-3 py-2 last:border-b-0">
-                      <input
-                        type="checkbox"
-                        aria-label={`Complete ${task.title}`}
+                    <li key={task.id} className="flex items-center gap-2 border-b border-line px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover">
+                      <Tick
+                        label={`Complete ${task.title}`}
                         checked={false}
                         onChange={() => complete(task)}
-                        className="size-4 shrink-0 accent-[var(--accent)]"
                       />
                       <span className="min-w-0 flex-1 truncate text-base">{task.title}</span>
                       <span className="shrink-0 text-xs text-ink-3">{dueLabel(task.due)}</span>
@@ -484,7 +497,9 @@ export default function Today() {
                 <div key={label} className="flex items-baseline gap-2 px-3 py-2.5">
                   <span className="flex-1 text-base text-ink-2">{label}</span>
                   {detail && <span className="text-xs text-ink-3">{detail}</span>}
-                  <span className="w-8 text-right text-base font-semibold tabular-nums">{value}</span>
+                  <span className="w-8 text-right text-base font-semibold tabular-nums">
+                    <CountUp value={Number(value)} />
+                  </span>
                 </div>
               ))}
             </Card>

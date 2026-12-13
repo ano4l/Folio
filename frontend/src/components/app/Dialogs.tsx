@@ -54,11 +54,11 @@ function Dropzone({
         onFiles(Array.from(event.dataTransfer.files));
       }}
       className={cn(
-        "flex cursor-pointer flex-col items-center gap-1.5 rounded-md border border-dashed px-4 py-6 text-center transition-colors",
-        over ? "border-accent bg-accent-soft" : "border-line-strong hover:border-accent",
+        "transition-ui flex cursor-pointer flex-col items-center gap-1.5 rounded-md border border-dashed px-4 py-6 text-center duration-200 focus-within:border-accent",
+        over ? "scale-[1.015] border-accent bg-accent-soft" : "border-line-strong hover:border-accent hover:bg-subtle",
       )}
     >
-      <Upload size={18} className="text-ink-3" />
+      <Upload size={18} className={cn("transition-colors duration-150", over ? "animate-float text-accent" : "text-ink-3")} />
       <span className="text-base font-medium">{label}</span>
       <span className="text-sm text-ink-3">or drop files here</span>
       <input
@@ -115,7 +115,7 @@ function UploadDialog({ spaceId, initial, onClose }: { spaceId?: string; initial
         {files.length > 0 && (
           <ul className="rounded-md border border-line">
             {files.map((file, index) => (
-              <li key={`${file.name}:${index}`} className="flex h-9 items-center gap-2 border-b border-line pr-1 pl-3 last:border-b-0">
+              <li key={`${file.name}:${index}`} className="animate-in flex h-9 items-center gap-2 border-b border-line pr-1 pl-3 last:border-b-0">
                 <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
                 <span className="text-xs text-ink-3 tabular-nums">{size(file.size)}</span>
                 <IconButton label={`Remove ${file.name}`} tip={false} onClick={() => setFiles(files.filter((_, at) => at !== index))}>
@@ -214,9 +214,18 @@ function SpaceDialog({ space, onClose }: { space?: Space; onClose: () => void })
                 aria-checked={color === item}
                 aria-label={item}
                 onClick={() => setColor(item)}
-                className={cn("size-6 rounded-full", color === item && "ring-2 ring-ink ring-offset-2 ring-offset-surface")}
+                className={cn(
+                  "transition-ui press-sm flex size-6 items-center justify-center rounded-full ease-spring hover:scale-110",
+                  color === item && "ring-2 ring-ink ring-offset-2 ring-offset-surface",
+                )}
                 style={{ background: item }}
-              />
+              >
+                {color === item && (
+                  <svg key="tick" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden className="animate-pop text-white">
+                    <path d="M2.5 6.4 5 8.8l4.6-5.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </button>
             ))}
           </div>
         </div>
@@ -226,7 +235,7 @@ function SpaceDialog({ space, onClose }: { space?: Space; onClose: () => void })
             {files.length ? (
               <p className="flex items-center gap-2 rounded-sm border border-line px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate">{files.map((file) => file.name).join(", ")}</span>
-                <button type="button" className="text-ink-3 hover:text-ink" onClick={() => setFiles([])}>
+                <button type="button" className="transition-ui press text-ink-3 hover:text-ink" onClick={() => setFiles([])}>
                   Remove
                 </button>
               </p>
@@ -366,7 +375,7 @@ function TaskDialog({
             {task.documentId && (
               <button
                 type="button"
-                className="mt-1 block font-medium text-accent hover:underline"
+                className="link-line mt-1 block font-medium text-accent"
                 onClick={() => {
                   app.showSource(task.documentId!, task.sourcePage);
                   onClose();
@@ -450,7 +459,7 @@ function DocumentDialog({ doc, onClose }: { doc: VaultDocument; onClose: () => v
             <legend className="mb-1.5 text-sm font-medium text-ink-2">Courses</legend>
             <div className="scroll-area max-h-44 rounded-sm border border-line">
               {app.data.spaces.map((space, index) => (
-                <label key={space.id} className="flex h-9 cursor-pointer items-center gap-2.5 border-b border-line px-3 last:border-b-0 hover:bg-hover">
+                <label key={space.id} className="flex h-9 cursor-pointer items-center gap-2.5 border-b border-line px-3 transition-colors duration-150 last:border-b-0 hover:bg-hover active:bg-selected">
                   <input
                     type="checkbox"
                     className="size-4 accent-[var(--accent)]"
@@ -468,7 +477,7 @@ function DocumentDialog({ doc, onClose }: { doc: VaultDocument; onClose: () => v
             </div>
           </fieldset>
         )}
-        <Notice>{error}</Notice>
+        <Notice key={error}>{error}</Notice>
       </div>
     </Dialog>
   );
@@ -549,7 +558,7 @@ function ExamDialog({ space, onClose }: { space: Space; onClose: () => void }) {
               <span className="block text-sm text-ink-2">
                 {plural(steps.length, "milestone")} spread over the {plural(daysUntil(date), "day")} you have:
               </span>
-              <ul className="mt-1.5 flex flex-col gap-0.5 text-sm text-ink-2">
+              <ul className="stagger mt-1.5 flex flex-col gap-0.5 text-sm text-ink-2 tabular-nums">
                 {steps.map((step) => (
                   <li key={step.due + step.title}>
                     {new Date(`${step.due}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })} ·{" "}
@@ -853,7 +862,7 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
             {files.length > 0 && (
               <ul className="rounded-md border border-line">
                 {files.map((file, index) => (
-                  <li key={`${file.name}:${index}`} className="flex h-9 items-center gap-1 border-b border-line pr-1 pl-3 last:border-b-0">
+                  <li key={`${file.name}:${index}`} className="animate-in flex h-9 items-center gap-1 border-b border-line pr-1 pl-3 last:border-b-0">
                     <span className="min-w-0 flex-1 truncate text-sm">
                       {index + 1}. {file.name}
                     </span>
@@ -890,7 +899,7 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
             <legend className="mb-1.5 text-sm font-medium text-ink-2">Output pages, in order</legend>
             <ul className="scroll-area max-h-48 rounded-md border border-line">
               {pageOrder.map((page, index) => (
-                <li key={page} className="flex h-8 items-center gap-1 border-b border-line pr-1 pl-3 last:border-b-0">
+                <li key={page} className="animate-in flex h-8 items-center gap-1 border-b border-line pr-1 pl-3 last:border-b-0">
                   <span className="flex-1 text-sm">Page {page + 1}</span>
                   <IconButton label={`Move page ${page + 1} up`} tip={false} disabled={index === 0} onClick={() => { setPageOrder(reorder(pageOrder, index, index - 1)); setResult(null); }}>
                     <ArrowUp size={13} />
@@ -927,7 +936,7 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <p className="text-xs text-ink-3">Up to 20 MB in total, 100 PDF pages or 20 images.</p>
-        <Notice>{error}</Notice>
+        <Notice key={error}>{error}</Notice>
       </div>
     </Dialog>
   );

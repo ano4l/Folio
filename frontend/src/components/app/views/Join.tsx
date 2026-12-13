@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { applyShared, parseJoinCode, policyCopy, type SharedCourseView } from "../../workspace/sharing";
 import { useApp } from "../state";
-import { Button, Card, Field, Notice, Select, Spinner } from "../ui";
+import { Button, Card, Field, Notice, Select, Skeleton } from "../ui";
 import { Page } from "./docs";
 import { courseCall, courseProblem, isUnavailable, replyOk } from "./Course";
 
@@ -98,13 +98,21 @@ export default function Join() {
           </Notice>
         )}
         {code && loading && (
-          <p className="flex items-center gap-2 text-sm text-ink-3">
-            <Spinner size={14} /> Looking up <span className="font-mono">{code}</span>
-          </p>
+          <div role="status" aria-label="Loading" className="animate-fade">
+            <p className="mb-3 text-sm text-ink-3">
+              Looking up <span className="font-mono">{code}</span>
+            </p>
+            <div className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="mt-2 h-9 w-full" />
+            </div>
+          </div>
         )}
         {problem && <Notice tone={problem.tone}>{problem.text}</Notice>}
         {course && (
-          <Card className="flex flex-col gap-4 p-4">
+          <Card className="animate-sheet flex flex-col gap-4 p-4">
             <div>
               <p className="eyebrow">{[course.code, course.institution].filter(Boolean).join(", ") || "Course"}</p>
               <h2 className="mt-1 font-display text-lg">{course.name}</h2>
@@ -128,7 +136,7 @@ export default function Join() {
               <div className="flex flex-col gap-2">
                 <Notice tone="accent">You are already in this course.</Notice>
                 <div>
-                  <Link href={`/s/${already.id}/class`} className="text-sm text-accent hover:underline">
+                  <Link href={`/s/${already.id}/class`} className="link-line text-sm text-accent">
                     Open {already.name}
                   </Link>
                 </div>

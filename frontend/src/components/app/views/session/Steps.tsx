@@ -8,7 +8,7 @@ import { BETA_NOTE, isBetaLanguage, normalizeLanguage } from "../../../workspace
 import { newId, type Citation, type Concept, type Lesson, type Quiz, type Space, type VaultDocument } from "../../../workspace/models";
 import { useApp } from "../../state";
 import { QuizRunner, requestQuestions } from "../../quiz";
-import { Button, Card, Notice, Spinner } from "../../ui";
+import { Button, Card, Notice, Skeleton, Spinner } from "../../ui";
 
 export type TeachOutcome = "lesson" | "source";
 
@@ -105,7 +105,7 @@ export function TeachStep({
         <h2 className="mt-1 font-display text-xl">{concept.name}</h2>
       </div>
       {lesson ? (
-        <Card className="p-5">
+        <Card className="animate-in p-5">
           <div className="prose-folio">
             <AnswerMarkdown text={lesson.text} citations={lesson.citations} openSource={app.showSource} />
           </div>
@@ -116,7 +116,7 @@ export function TeachStep({
                   key={`${citation.documentId}:${citation.page}:${at}`}
                   type="button"
                   onClick={() => app.showSource(citation.documentId, citation.page)}
-                  className="inline-flex items-center gap-1.5 text-left text-sm font-medium text-accent hover:underline"
+                  className="transition-ui inline-flex items-center gap-1.5 text-left text-sm font-medium text-accent hover:underline active:opacity-70"
                 >
                   <BookOpen size={13} className="shrink-0" />
                   {citation.number ? `${citation.number}. ` : ""}
@@ -132,12 +132,19 @@ export function TeachStep({
           </p>
         </Card>
       ) : state.kind === "loading" ? (
-        <Card className="flex items-center gap-2 p-5 text-base text-ink-2">
-          <Spinner size={14} />
-          Writing a short lesson on {concept.name} from your documents.
+        <Card className="animate-fade flex flex-col gap-3 p-5 text-base text-ink-2">
+          <p className="flex items-center gap-2">
+            <Spinner size={14} />
+            Writing a short lesson on {concept.name} from your documents.
+          </p>
+          <div aria-hidden className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-11/12" />
+            <Skeleton className="h-3 w-4/5" />
+          </div>
         </Card>
       ) : (
-        <Card className="flex flex-col items-start gap-3 p-5">
+        <Card className="animate-in flex flex-col items-start gap-3 p-5">
           <p className="text-base font-medium">No lesson for this one right now.</p>
           <Notice tone="amber">{state.message}</Notice>
           <p className="text-sm text-ink-2">
@@ -239,14 +246,21 @@ export function PracticeStep({
 
   if (state.kind === "loading")
     return (
-      <Card className="flex items-center gap-2 p-5 text-base text-ink-2">
-        <Spinner size={14} />
-        Writing {count === 1 ? "a question" : `${count} questions`} on {concept.name} from your documents.
+      <Card className="animate-fade flex flex-col gap-3 p-5 text-base text-ink-2">
+        <p className="flex items-center gap-2">
+          <Spinner size={14} />
+          Writing {count === 1 ? "a question" : `${count} questions`} on {concept.name} from your documents.
+        </p>
+        <div aria-hidden className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-9 w-full rounded-md" />
+        </div>
       </Card>
     );
   if (state.kind === "skipped")
     return (
-      <Card className="flex flex-col items-start gap-3 p-5">
+      <Card className="animate-in flex flex-col items-start gap-3 p-5">
         <p className="text-base font-medium">Practice skipped</p>
         <Notice tone="amber">No questions were written: {state.reason}.</Notice>
         <p className="text-sm text-ink-2">Nothing was recorded for this step. You can practise this concept later.</p>

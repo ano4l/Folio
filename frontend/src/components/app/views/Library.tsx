@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ChevronRight, Files, RotateCcw, Upload, Wrench } from "lucide-react";
 import { plural } from "../../workspace/study";
 import { useApp } from "../state";
-import { Button, Empty, Notice, Spinner, cn } from "../ui";
+import { Button, Collapse, Empty, Notice, Skeleton, cn } from "../ui";
 import { DocBrowser, Page } from "./docs";
 
 export default function Library() {
@@ -42,8 +42,22 @@ export default function Library() {
         </div>
       )}
       {app.loading && !app.documents.length ? (
-        <div className="flex h-40 items-center justify-center">
-          <Spinner />
+        <div role="status" aria-label="Loading" className="animate-fade">
+          <div className="mb-3 flex items-center gap-2">
+            <Skeleton className="h-8 w-56" />
+            <Skeleton className="h-7 w-24 rounded-full" />
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+            {Array.from({ length: 8 }, (_, index) => (
+              <div key={index} className="overflow-hidden rounded-md border border-line bg-surface">
+                <Skeleton className="aspect-[4/3] rounded-none" />
+                <div className="flex flex-col gap-2 px-3 py-3">
+                  <Skeleton className="h-3 w-4/5" />
+                  <Skeleton className="h-3 w-2/5" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <DocBrowser
@@ -71,15 +85,15 @@ export default function Library() {
             type="button"
             aria-expanded={bin}
             onClick={() => setBin(!bin)}
-            className="flex h-8 items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink"
+            className="press flex h-8 items-center gap-1.5 text-sm font-medium text-ink-2 transition-colors duration-150 hover:text-ink"
           >
-            <ChevronRight size={14} className={cn("transition-transform", bin && "rotate-90")} />
+            <ChevronRight size={14} className={cn("transition-transform duration-200 ease-out", bin && "rotate-90")} />
             Recycle bin · {app.data.recycled.length}
           </button>
-          {bin && (
+          <Collapse open={bin}>
             <ul className="mt-1 rounded-md border border-line bg-surface">
               {app.data.recycled.map((doc) => (
-                <li key={doc.id} className="flex h-10 items-center gap-3 border-b border-line px-3 last:border-b-0">
+                <li key={doc.id} className="flex h-10 items-center gap-3 border-b border-line px-3 transition-colors duration-150 last:border-b-0 hover:bg-hover">
                   <span className="min-w-0 flex-1 truncate text-base">{doc.title}</span>
                   <span className="text-sm text-ink-3 max-sm:hidden">{doc.type}</span>
                   <Button size="sm" variant="ghost" onClick={() => void app.restoreDocument(doc.id, doc.title)}>
@@ -89,7 +103,7 @@ export default function Library() {
                 </li>
               ))}
             </ul>
-          )}
+          </Collapse>
         </section>
       )}
     </Page>

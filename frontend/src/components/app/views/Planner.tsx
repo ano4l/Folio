@@ -21,6 +21,7 @@ import { useApp } from "../state";
 import {
   Badge,
   Button,
+  Collapse,
   Empty,
   IconButton,
   Menu,
@@ -28,6 +29,7 @@ import {
   MenuSeparator,
   Segmented,
   Select,
+  Tick,
   cn,
 } from "../ui";
 import { Page } from "./docs";
@@ -102,18 +104,16 @@ export default function Planner() {
     const space = spaceOf(task);
     const late = !task.completed && task.due <= now;
     return (
-      <li key={task.id} className="group flex min-h-10 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
-        <input
-          type="checkbox"
+      <li key={task.id} className="group flex min-h-10 items-center gap-3 border-b border-line px-3 py-1.5 transition-colors duration-150 last:border-b-0 hover:bg-hover">
+        <Tick
           checked={task.completed}
-          aria-label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`}
+          label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`}
           onChange={() => change(task.id, (item) => ({ ...item, completed: !item.completed }))}
-          className="size-4 shrink-0 accent-[var(--accent)]"
         />
         <button
           type="button"
           onClick={() => app.setDialog({ type: "task", task })}
-          className={cn("min-w-0 flex-1 truncate text-left text-base", task.completed && "text-ink-3 line-through")}
+          className={cn("min-w-0 flex-1 truncate text-left text-base transition-[color,opacity] duration-300 ease-out", task.completed && "text-ink-3 line-through opacity-80")}
         >
           {task.title}
         </button>
@@ -134,12 +134,16 @@ export default function Planner() {
             <span className="truncate">{space.name}</span>
           </span>
         )}
-        <span className={cn("w-28 shrink-0 text-right text-sm", late ? "font-medium text-amber" : "text-ink-3")}>
+        <span className={cn("w-28 shrink-0 text-right text-sm tabular-nums transition-colors duration-300", late ? "font-medium text-amber" : "text-ink-3")}>
           {dueLabel(task.due)}
         </span>
         <Menu
           trigger={
-            <IconButton label={`More for ${task.title}`} tip={false}>
+            <IconButton
+              label={`More for ${task.title}`}
+              tip={false}
+              className="transition-opacity duration-150 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100 md:data-[state=open]:opacity-100"
+            >
               <MoreHorizontal size={15} />
             </IconButton>
           }
@@ -277,7 +281,7 @@ export default function Planner() {
           link back to the page.
         </Empty>
       ) : view === "list" ? (
-        <div className="flex flex-col gap-5">
+        <div className="stagger flex flex-col gap-5">
           {groups
             .filter(([, items]) => items.length)
             .map(([label, items, urgent]) => (
@@ -293,10 +297,10 @@ export default function Planner() {
               <h2 className="mb-1.5 text-sm font-semibold text-ink-2">Applications · {upcomingAppDates.length}</h2>
               <ul className="rounded-md border border-line bg-surface">
                 {upcomingAppDates.map((item) => (
-                  <li key={item.id} className="flex min-h-10 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                  <li key={item.id} className="flex min-h-10 items-center gap-3 border-b border-line px-3 py-1.5 transition-colors duration-150 last:border-b-0 hover:bg-hover">
                     <Link
                       href={`/applications?open=${item.applicationId}`}
-                      className="min-w-0 flex-1 truncate text-base hover:underline"
+                      className="min-w-0 flex-1 truncate text-base transition-colors duration-150 hover:text-accent hover:underline"
                     >
                       {item.title}
                     </Link>
@@ -321,17 +325,19 @@ export default function Planner() {
                 type="button"
                 aria-expanded={showDone}
                 onClick={() => setShowDone(!showDone)}
-                className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink"
+                className="press mb-1.5 flex items-center gap-1 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:text-ink"
               >
-                <ChevronRight size={14} className={cn("transition-transform", showDone && "rotate-90")} />
+                <ChevronRight size={14} className={cn("transition-transform duration-200 ease-out", showDone && "rotate-90")} />
                 Done · {done.length}
               </button>
-              {showDone && <ul className="rounded-md border border-line bg-surface">{done.map(row)}</ul>}
+              <Collapse open={showDone}>
+                <ul className="rounded-md border border-line bg-surface">{done.map(row)}</ul>
+              </Collapse>
             </section>
           )}
         </div>
       ) : (
-        <div>
+        <div className="animate-fade">
           <div className="mb-2 flex items-center gap-1">
             <IconButton label="Previous month" onClick={() => moveMonth(-1)}>
               <ChevronLeft size={16} />
@@ -379,7 +385,7 @@ export default function Planner() {
                         })
                       }
                       className={cn(
-                        "mb-0.5 flex size-6 items-center justify-center rounded-full text-xs tabular-nums hover:bg-hover",
+                        "press-sm transition-ui mb-0.5 flex size-6 items-center justify-center rounded-full text-xs tabular-nums hover:bg-hover",
                         cell.date === now ? "bg-accent font-semibold text-on-accent hover:bg-accent-hover" : cell.inMonth ? "text-ink-2" : "text-ink-3",
                       )}
                     >
@@ -391,7 +397,7 @@ export default function Planner() {
                         type="button"
                         onClick={() => app.setDialog({ type: "task", task })}
                         className={cn(
-                          "mb-0.5 block w-full truncate rounded-[4px] px-1 py-0.5 text-left text-xs",
+                          "transition-ui press mb-0.5 block w-full truncate rounded-[4px] px-1 py-0.5 text-left text-xs hover:brightness-95",
                           task.completed
                             ? "text-ink-3 line-through"
                             : task.kind === "exam" || task.due <= now
@@ -410,7 +416,7 @@ export default function Planner() {
                           key={item.id}
                           href={`/applications?open=${item.applicationId}`}
                           title={`Application: ${item.title}`}
-                          className="mb-0.5 block w-full truncate rounded-[4px] bg-amber-soft px-1 py-0.5 text-left text-xs text-amber"
+                          className="transition-ui mb-0.5 block w-full truncate rounded-[4px] bg-amber-soft px-1 py-0.5 text-left text-xs text-amber hover:brightness-95"
                         >
                           Application: {item.title}
                         </Link>

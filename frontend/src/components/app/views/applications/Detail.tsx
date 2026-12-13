@@ -31,7 +31,7 @@ import {
   type VaultDocument,
 } from "../../../workspace/models";
 import { useApp } from "../../state";
-import { Badge, Button, Dialog, Field, IconButton, Input, Notice, Popover, SectionTitle, Select } from "../../ui";
+import { Badge, Button, Dialog, Field, IconButton, Input, Notice, Popover, SectionTitle, Select, Tick } from "../../ui";
 import { CommitText, closingInfo, formatDate, titleOf } from "./shared";
 
 export function Detail({ application, onClose }: { application: Application; onClose: () => void }) {
@@ -230,7 +230,7 @@ export function Detail({ application, onClose }: { application: Application; onC
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Open the link in a new tab"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm border border-line-strong text-ink-2 hover:bg-subtle"
+                  className="transition-ui press-sm inline-flex size-9 shrink-0 items-center justify-center rounded-sm border border-line-strong text-ink-2 hover:bg-subtle hover:text-ink"
                 >
                   <ExternalLink size={15} />
                 </a>
@@ -261,7 +261,7 @@ export function Detail({ application, onClose }: { application: Application; onC
 
         <section>
           <SectionTitle>History</SectionTitle>
-          <ol className="flex flex-col gap-1 text-sm text-ink-2">
+          <ol className="stagger flex flex-col gap-1 text-sm text-ink-2">
             {application.history.map((entry, index) => (
               <li key={`${entry.at}:${index}`} className="flex gap-3">
                 <span className="w-24 shrink-0 font-mono text-xs text-ink-3">{formatDate(entry.at)}</span>
@@ -278,7 +278,7 @@ export function Detail({ application, onClose }: { application: Application; onC
           )}
           <ul className="mb-2 flex flex-col gap-1.5">
             {application.requirements.map((requirement, index) => (
-              <li key={index} className="flex items-center gap-1.5">
+              <li key={index} className="animate-fade flex items-center gap-1.5">
                 <CommitText
                   label={`Requirement ${index + 1}`}
                   className="min-w-0 flex-1"
@@ -339,7 +339,7 @@ export function Detail({ application, onClose }: { application: Application; onC
               const doc = docOf(item);
               const isMissing = !doc && !item.done;
               return (
-                <li key={item.id} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 last:border-b-0">
+                <li key={item.id} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base">{item.label}</p>
                     <p className="truncate text-sm text-ink-3">
@@ -354,9 +354,13 @@ export function Detail({ application, onClose }: { application: Application; onC
                       )}
                     </p>
                   </div>
-                  {isMissing && <Badge tone="amber">Missing</Badge>}
+                  {isMissing && (
+                    <Badge tone="amber" className="animate-pop">
+                      Missing
+                    </Badge>
+                  )}
                   {doc && (
-                    <Badge tone="success">
+                    <Badge tone="success" className="animate-pop">
                       <FileText size={11} />
                       Linked
                     </Badge>
@@ -370,15 +374,12 @@ export function Detail({ application, onClose }: { application: Application; onC
                     }
                   />
                   <label className="flex items-center gap-1.5 text-sm text-ink-2">
-                    <input
-                      type="checkbox"
+                    <Tick
+                      label="Ready"
                       checked={!!item.done}
-                      onChange={(event) =>
-                        setKit((kit) =>
-                          kit.map((entry) => (entry.id === item.id ? { ...entry, done: event.target.checked } : entry)),
-                        )
+                      onChange={(checked) =>
+                        setKit((kit) => kit.map((entry) => (entry.id === item.id ? { ...entry, done: checked } : entry)))
                       }
-                      className="size-4 accent-[var(--accent)]"
                     />
                     Ready
                   </label>
@@ -516,7 +517,7 @@ function DocumentPicker({
             <button
               type="button"
               onClick={() => onPick(doc.id)}
-              className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left hover:bg-hover"
+              className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left transition-colors duration-150 hover:bg-hover active:bg-selected"
             >
               <span className="truncate text-base">{doc.title}</span>
               <span className="truncate text-xs text-ink-3">{doc.type}</span>
@@ -529,7 +530,7 @@ function DocumentPicker({
         <button
           type="button"
           onClick={() => onPick(undefined)}
-          className="mt-1 w-full rounded-sm px-2 py-1.5 text-left text-sm text-ink-2 hover:bg-hover"
+          className="mt-1 w-full rounded-sm px-2 py-1.5 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-hover active:bg-selected"
         >
           Remove link
         </button>

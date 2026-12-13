@@ -1,9 +1,10 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { Dialog as RDialog } from "radix-ui";
 import {
+  CornerDownLeft,
   CalendarDays,
   FileText,
   Inbox,
@@ -24,6 +25,7 @@ import { sourcePages } from "../workspace/models";
 import { spaceColor } from "../workspace/study";
 import { useApp } from "./state";
 import { useTheme } from "./theme";
+import { Kbd, ghostExit } from "./ui";
 
 type Entry = {
   id: string;
@@ -60,7 +62,7 @@ export default function Palette() {
         },
       },
       { id: "upload", group: "Actions", label: "Upload documents", icon: <Upload size={15} />, run: () => app.setDialog({ type: "upload", spaceId: pathname.match(/^\/s\/([^/]+)/)?.[1] }) },
-      { id: "new-space", group: "Actions", label: "New space", icon: <Plus size={15} />, run: () => app.setDialog({ type: "space" }) },
+      { id: "new-space", group: "Actions", label: "New course", icon: <Plus size={15} />, run: () => app.setDialog({ type: "space" }) },
       { id: "new-task", group: "Actions", label: "New task", icon: <CalendarDays size={15} />, run: () => app.setDialog({ type: "task" }) },
       { id: "tutor", group: "Actions", label: app.tutorOpen ? "Close the tutor" : "Ask the tutor", icon: <Sparkles size={15} />, run: () => app.setTutorOpen(!app.tutorOpen) },
       { id: "tools", group: "Actions", label: "PDF tools", detail: "Merge, reorder, rotate, convert", icon: <Wrench size={15} />, run: () => app.setDialog({ type: "tools" }) },
@@ -140,6 +142,15 @@ export default function Palette() {
     return found;
   }, [app, needle]);
 
+  // The palette is taken away the moment it closes, so leave a copy to fade.
+  useLayoutEffect(
+    () => () => {
+      ghostExit(document.querySelector<HTMLElement>("[cmdk-overlay]"), false);
+      ghostExit(document.querySelector<HTMLElement>("[cmdk-dialog]"));
+    },
+    [],
+  );
+
   const all = [...shown, ...passages];
   const groups = [...new Set(all.map((entry) => entry.group))];
 
@@ -149,8 +160,8 @@ export default function Palette() {
       onOpenChange={(open) => !open && close()}
       shouldFilter={false}
       label="Search and commands"
-      overlayClassName="animate-fade fixed inset-0 z-[60] bg-overlay"
-      contentClassName="animate-in fixed top-[14vh] left-1/2 z-[61] w-[min(620px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-md border border-line bg-surface shadow-pop"
+      overlayClassName="scrim fixed inset-0 z-[60] bg-overlay"
+      contentClassName="sheet fixed top-[14vh] left-1/2 z-[61] w-[min(620px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-md border border-line bg-surface shadow-pop"
     >
       <RDialog.Title className="sr-only">Search and commands</RDialog.Title>
       <div className="flex items-center gap-2 border-b border-line px-3">
@@ -180,18 +191,39 @@ export default function Palette() {
                     close();
                     entry.run();
                   }}
-                  className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-base data-[selected=true]:bg-hover"
+                  className="group/row relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-base select-none active:bg-selected data-[selected=true]:bg-hover"
                 >
-                  <span className="flex w-4 shrink-0 justify-center text-ink-3">{entry.icon}</span>
+                  <span className="flex w-4 shrink-0 justify-center text-ink-3 transition-colors duration-100 group-data-[selected=true]/row:text-accent">
+                    {entry.icon}
+                  </span>
                   <span className={group === "Found in documents" ? "clamp-2 min-w-0 flex-1 text-sm" : "min-w-0 flex-1 truncate"}>
                     {entry.label}
                   </span>
                   {entry.detail && <span className="max-w-[40%] shrink-0 truncate text-xs text-ink-3">{entry.detail}</span>}
+                  <CornerDownLeft
+                    size={13}
+                    className="shrink-0 text-ink-3 opacity-0 transition-opacity duration-100 group-data-[selected=true]/row:opacity-100 max-sm:hidden"
+                  />
                 </Command.Item>
               ))}
           </Command.Group>
         ))}
       </Command.List>
+      <div className="flex h-9 items-center gap-4 border-t border-line bg-canvas/60 px-3 text-xs text-ink-3 max-sm:hidden">
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          Move
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>↵</Kbd>
+          Open
+        </span>
+        <span className="ml-auto flex items-center gap-1.5">
+          <Kbd>Esc</Kbd>
+          Close
+        </span>
+      </div>
     </Command.Dialog>
   );
 }

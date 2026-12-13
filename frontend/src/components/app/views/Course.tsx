@@ -21,7 +21,7 @@ import {
   type SharedCourseView,
 } from "../../workspace/sharing";
 import { useApp } from "../state";
-import { Button, Card, Confirm, Field, Input, Meter, Notice, Select, Spinner, cn } from "../ui";
+import { Button, Card, Confirm, CopyButton as CopyAction, Field, Input, Meter, Notice, Select, Skeleton, Switch, cn } from "../ui";
 
 type Reply<T> = { status: number; body: Partial<T> & { message?: string; code?: string } };
 
@@ -81,19 +81,9 @@ function usePatch(spaceId: string) {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const { toast } = useApp();
   return (
-    <Button
-      size="sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          toast("Copied.");
-        } catch {
-          toast("Clipboard isn't available. Select the text to copy it.");
-        }
-      }}
-    >
+    <CopyAction text={text} onError={() => toast("Clipboard isn't available. Select the text to copy it.")}>
       {label}
-    </Button>
+    </CopyAction>
   );
 }
 
@@ -143,7 +133,7 @@ function Unshared({ space }: { space: Space }) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="animate-in flex flex-col gap-3">
       <div>
         <p className="eyebrow">Share this course</p>
         <h2 className="mt-1 font-display text-lg">Start your class from one concept list</h2>
@@ -169,7 +159,7 @@ function Unshared({ space }: { space: Space }) {
             </p>
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {concepts.slice(0, 40).map((concept) => (
-                <li key={concept.id} className="rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-2">
+                <li key={concept.id} className="animate-fade rounded-full bg-subtle px-2 py-0.5 text-xs text-ink-2">
                   {concept.name}
                 </li>
               ))}
@@ -181,7 +171,7 @@ function Unshared({ space }: { space: Space }) {
             This course has no concepts yet. Add documents, or add concepts yourself, then share.
           </p>
         )}
-        <Link href={`/s/${space.id}/progress`} className="mt-2 inline-block text-sm text-accent hover:underline">
+        <Link href={`/s/${space.id}/progress`} className="link-line mt-2 inline-block text-sm text-accent">
           Edit the concept list on the Progress tab
         </Link>
       </Card>
@@ -289,7 +279,7 @@ function Shared({ space }: { space: Space }) {
   };
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="animate-in flex flex-col gap-6">
       <div>
         <p className="eyebrow">{staff ? "Shared by you" : "Shared course"}</p>
         <h2 className="mt-1 font-display text-lg">
@@ -310,7 +300,7 @@ function Shared({ space }: { space: Space }) {
         <Card className="flex flex-col gap-3 p-4">
           <div>
             <p className="eyebrow">Join code</p>
-            <p className="mt-1 font-mono text-xl tracking-widest">{shared.joinCode}</p>
+            <p className="mt-1 font-mono text-2xl tracking-widest select-all">{shared.joinCode}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-sm bg-subtle px-2 py-1.5 font-mono text-xs">{link || "..."}</code>
@@ -352,8 +342,10 @@ function Shared({ space }: { space: Space }) {
                 disabled={busy === "policy"}
                 onClick={() => void choosePolicy(option)}
                 className={cn(
-                  "rounded-md border px-3 py-2 text-left disabled:opacity-60",
-                  policy === option ? "border-accent bg-accent-soft" : "border-line bg-surface hover:bg-hover",
+                  "transition-ui press rounded-md border px-3 py-2 text-left disabled:opacity-60",
+                  policy === option
+                    ? "border-accent bg-accent-soft shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_12%,transparent)]"
+                    : "border-line bg-surface hover:border-line-strong hover:bg-hover",
                 )}
               >
                 <span className="block text-base font-medium">{policyCopy[option].label}</span>
@@ -448,12 +440,15 @@ function ClassPanel({ courseId }: { courseId: string }) {
       </p>
       {problem && <Notice tone="amber">{problem}</Notice>}
       {!problem && loading && !summary && (
-        <p className="flex items-center gap-2 text-sm text-ink-3">
-          <Spinner size={14} /> Loading
-        </p>
+        <div role="status" aria-label="Loading" className="animate-fade flex flex-col gap-2 rounded-md border border-line bg-surface p-4">
+          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-2/3" />
+        </div>
       )}
       {summary && (
-        <Card>
+        <Card className="animate-fade">
           <p className="border-b border-line px-4 py-2 text-sm text-ink-2">
             {summary.learners === null
               ? `Fewer than ${summary.threshold} learners are sharing results`
@@ -466,7 +461,7 @@ function ClassPanel({ courseId }: { courseId: string }) {
           ) : (
             <ul className="divide-y divide-line">
               {summary.rows.map((row) => (
-                <li key={row.conceptId} className="px-4 py-2.5">
+                <li key={row.conceptId} className="px-4 py-2.5 transition-colors duration-150 hover:bg-hover">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate text-base">{row.name}</span>
                     {row.learners !== null && (
@@ -571,12 +566,9 @@ function SharePractice({ space }: { space: Space }) {
     <div>
       <p className="eyebrow">Your practice results</p>
       <label className="mt-1 flex items-start gap-2.5 text-base">
-        <input
-          type="checkbox"
-          className="mt-1 size-4 accent-[var(--accent)]"
-          checked={on}
-          onChange={(event) => toggle(event.target.checked)}
-        />
+        <span className="mt-0.5">
+          <Switch label="Share my practice results anonymously with the class view" checked={on} onChange={toggle} />
+        </span>
         <span>Share my practice results anonymously with the class view</span>
       </label>
       <p className="mt-1 text-sm text-ink-2">
@@ -585,7 +577,7 @@ function SharePractice({ space }: { space: Space }) {
         individuals.
       </p>
       {on && (
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="animate-in mt-2 flex flex-wrap items-center gap-3">
           <Button size="sm" busy={busy} onClick={() => void send()}>
             Send now
           </Button>
@@ -709,18 +701,9 @@ function AiRecordSection({ spaceId }: { spaceId: string }) {
         >
           Download
         </Button>
-        <Button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              toast("Copied.");
-            } catch {
-              toast("Clipboard isn't available. Select the text to copy it.");
-            }
-          }}
-        >
+        <CopyAction size="md" text={text} onError={() => toast("Clipboard isn't available. Select the text to copy it.")}>
           Copy
-        </Button>
+        </CopyAction>
       </div>
     </section>
   );

@@ -134,7 +134,7 @@ export function Thumb({ doc }: { doc: VaultDocument }) {
     <div ref={holder} className="relative aspect-[4/3] overflow-hidden border-b border-line bg-paper">
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="size-full object-cover object-top" />
+        <img src={image} alt="" className="animate-fade size-full object-cover object-top" />
       ) : !thumbnails && doc.status === "Ready" ? (
         <div className="flex size-full items-center justify-center text-ink-3">
           <Icon size={28} aria-hidden />
@@ -245,9 +245,9 @@ export function DocCard({ doc }: { doc: VaultDocument }) {
   return (
     <article
       {...drag(doc)}
-      className="group relative flex flex-col overflow-hidden rounded-md border border-line bg-surface transition-colors hover:border-line-strong"
+      className="group lift relative flex flex-col overflow-hidden rounded-md border border-line bg-surface [&[draggable=true]:active]:opacity-70"
     >
-      <button type="button" className="text-left" onClick={() => app.openDoc(doc.id)} aria-label={`Open ${doc.title}`}>
+      <button type="button" className="text-left transition-opacity duration-150 hover:opacity-90" onClick={() => app.openDoc(doc.id)} aria-label={`Open ${doc.title}`}>
         <Thumb doc={doc} />
       </button>
       <div className="flex items-start gap-1 px-3 pt-2 pb-2.5">
@@ -255,7 +255,7 @@ export function DocCard({ doc }: { doc: VaultDocument }) {
           <button
             type="button"
             onClick={() => app.openDoc(doc.id)}
-            className="clamp-2 text-left text-base leading-5 font-medium hover:text-accent"
+            className="clamp-2 text-left text-base leading-5 font-medium transition-colors duration-150 hover:text-accent"
           >
             {doc.title}
           </button>
@@ -267,7 +267,7 @@ export function DocCard({ doc }: { doc: VaultDocument }) {
         </div>
         <DocMenu doc={doc} />
       </div>
-      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
         <IconButton
           label="Open beside"
           className="border border-line bg-surface"
@@ -277,7 +277,7 @@ export function DocCard({ doc }: { doc: VaultDocument }) {
         </IconButton>
       </div>
       {favorite && (
-        <Star size={14} className="absolute top-2.5 left-2.5 fill-amber text-amber" aria-label="Favourite" />
+        <Star size={14} className="animate-pop absolute top-2.5 left-2.5 fill-amber text-amber" aria-label="Favourite" />
       )}
     </article>
   );
@@ -290,7 +290,7 @@ export function DocRow({ doc, extra, compact }: { doc: VaultDocument; extra?: Re
   return (
     <li
       {...drag(doc)}
-      className="group flex h-10 items-center gap-3 border-b border-line px-3 text-base last:border-b-0 hover:bg-hover"
+      className="group flex h-10 items-center gap-3 border-b border-line px-3 text-base transition-colors duration-150 last:border-b-0 hover:bg-hover active:bg-selected"
     >
       <Icon size={16} className="shrink-0 text-ink-3" />
       <button
@@ -299,7 +299,7 @@ export function DocRow({ doc, extra, compact }: { doc: VaultDocument; extra?: Re
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
       >
         <span className="truncate font-medium">{doc.title}</span>
-        {favorite && <Star size={12} className="shrink-0 fill-amber text-amber" />}
+        {favorite && <Star size={12} className="animate-pop shrink-0 fill-amber text-amber" />}
         {doc.status !== "Ready" && <Badge tone="amber">{doc.status}</Badge>}
       </button>
       {extra}
@@ -317,7 +317,7 @@ export function DocRow({ doc, extra, compact }: { doc: VaultDocument; extra?: Re
       <span className="w-24 text-right text-sm text-ink-3 max-sm:hidden">{doc.date}</span>
       <IconButton
         label="Open beside"
-        className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:hidden"
+        className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 max-md:hidden"
         onClick={() => app.setPeek({ kind: "doc", id: doc.id, page: null, nonce: Date.now() })}
       >
         <PanelRight size={14} />
@@ -433,17 +433,17 @@ export function DocBrowser({
         />
       </div>
       {!shown.length ? (
-        <p className="rounded-md border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-2">
+        <p className="animate-fade rounded-md border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-2">
           Nothing matches those filters.
         </p>
       ) : layout === "grid" ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
+        <div key="grid" className="animate-fade grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3">
           {shown.map((doc) => (
             <DocCard key={doc.id} doc={doc} />
           ))}
         </div>
       ) : (
-        <ul className={cn("rounded-md border border-line bg-surface")}>
+        <ul key="list" className={cn("animate-fade rounded-md border border-line bg-surface")}>
           {shown.map((doc) => (
             <DocRow key={doc.id} doc={doc} />
           ))}
@@ -470,15 +470,15 @@ export function Page({
 }) {
   return (
     <div className={cn("mx-auto w-full px-4 py-6 sm:px-8", wide ? "max-w-[1400px]" : "max-w-5xl")}>
-      <header className="mb-5 flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
+      <header className="animate-in mb-5 flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 basis-64">
           {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-          <h1 className="font-display text-xl">{title}</h1>
+          <h1 className="font-display text-xl tracking-[-0.01em]">{title}</h1>
           {subtitle && <p className="mt-0.5 text-base text-ink-2">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
-      {children}
+      <div className="animate-in [animation-delay:60ms]">{children}</div>
     </div>
   );
 }

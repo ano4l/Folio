@@ -9,7 +9,7 @@ import { ArrowRight, BookOpenCheck, FileSearch, Fingerprint, NotebookPen, type L
 import { API_URL } from "../workspace/api";
 import type { User } from "../workspace/models";
 import { AppProvider } from "./state";
-import { Button, Field, Input, Notice, Spinner, TooltipProvider } from "./ui";
+import { Button, Field, Input, Notice, TooltipProvider } from "./ui";
 import Shell from "./Shell";
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -120,7 +120,7 @@ export default function AppRoot({ children }: { children: ReactNode }) {
         {notice && (
           <div
             role="status"
-            className="animate-in fixed bottom-4 left-1/2 z-[90] -translate-x-1/2 rounded-md bg-ink px-3 py-2 text-sm text-canvas shadow-pop"
+            className="animate-toast fixed bottom-4 left-1/2 z-[90] -translate-x-1/2 rounded-md bg-ink px-3.5 py-2 text-sm text-canvas shadow-pop"
           >
             {notice}
           </div>
@@ -132,17 +132,19 @@ export default function AppRoot({ children }: { children: ReactNode }) {
 
 function Splash({ label, error }: { label: string; error?: string }) {
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-4 bg-canvas">
-      <Wordmark size={26} />
+    <div className="animate-fade flex h-dvh flex-col items-center justify-center gap-4 bg-canvas">
+      <div className={error ? undefined : "animate-float"}>
+        <Wordmark size={26} />
+      </div>
       {error ? (
         <>
           <Notice>{error}</Notice>
           <Button onClick={() => window.location.reload()}>Try again</Button>
         </>
       ) : (
-        <div className="flex items-center gap-2 text-sm text-ink-3">
-          <Spinner size={14} />
-          {label}
+        <div className="flex flex-col items-center gap-3 text-sm text-ink-3">
+          <span aria-hidden className="skeleton block h-0.5 w-24 rounded-full" />
+          <span role="status">{label}</span>
         </div>
       )}
     </div>
@@ -229,11 +231,12 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   return (
     <div className="grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <main className="flex flex-col justify-center px-6 py-10 sm:px-12">
-        <div className="mx-auto w-full max-w-sm">
+        <div className="animate-in mx-auto w-full max-w-sm">
           <Wordmark size={24} />
           {step === "credentials" ? (
             <form
-              className="mt-10 flex flex-col gap-4"
+              key={mode}
+              className="stagger mt-10 flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 void submit();
@@ -286,7 +289,11 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
                   required
                 />
               </Field>
-              <Notice>{error}</Notice>
+              {error && (
+                <div key={error} className="animate-shake">
+                  <Notice>{error}</Notice>
+                </div>
+              )}
               <Button type="submit" variant="primary" busy={busy}>
                 {mode === "register" ? "Create account" : "Continue"}
                 <ArrowRight size={15} />
@@ -299,7 +306,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
               )}
               <button
                 type="button"
-                className="text-sm text-ink-2 hover:text-ink"
+                className="transition-ui press text-sm text-ink-2 hover:text-ink"
                 onClick={() => {
                   setMode(mode === "login" ? "register" : "login");
                   setError("");
@@ -318,7 +325,8 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
             </form>
           ) : (
             <form
-              className="mt-10 flex flex-col gap-4"
+              key="code"
+              className="animate-fade mt-10 flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 void verify();
@@ -344,17 +352,21 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
                 placeholder="000000"
                 className="h-12 text-center font-mono text-lg tracking-[0.4em]"
               />
-              <Notice>{error}</Notice>
+              {error && (
+                <div key={error} className="animate-shake">
+                  <Notice>{error}</Notice>
+                </div>
+              )}
               <Button type="submit" variant="primary" busy={busy}>
                 Verify and continue
               </Button>
               <div className="flex items-center justify-between text-sm text-ink-2">
-                <button type="button" className="hover:text-ink" onClick={() => setStep("credentials")}>
+                <button type="button" className="transition-ui press hover:text-ink" onClick={() => setStep("credentials")}>
                   Back
                 </button>
                 <button
                   type="button"
-                  className="font-medium text-accent disabled:text-ink-3"
+                  className="transition-ui press font-medium text-accent hover:text-accent-hover disabled:text-ink-3"
                   disabled={wait > 0 || busy}
                   onClick={() => void resend()}
                 >

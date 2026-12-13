@@ -34,7 +34,7 @@ export function OfflineBar() {
   return (
     <p
       role="status"
-      className="border-b border-line bg-subtle px-4 py-1.5 text-center text-sm text-ink-2"
+      className="animate-in border-b border-line bg-subtle px-4 py-1.5 text-center text-sm text-ink-2"
     >
       Offline. Reading, notes and cards still work; the tutor needs a connection.
     </p>

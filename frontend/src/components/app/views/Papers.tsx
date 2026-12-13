@@ -96,7 +96,7 @@ export function Papers({ spaceId }: { spaceId: string }) {
     const score = scorePaper(paper);
     const finished = !!paper.finishedAt;
     return (
-      <li key={paper.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+      <li key={paper.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 transition-colors duration-150 hover:bg-hover">
         <div className="min-w-0 flex-1">
           <p className="text-base">
             <span className="font-mono text-xs text-ink-3">
@@ -125,7 +125,7 @@ export function Papers({ spaceId }: { spaceId: string }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="stagger space-y-4">
       <div>
         <p className="eyebrow">Past papers</p>
         <p className="mt-1 max-w-2xl text-base text-ink-2">
@@ -154,10 +154,10 @@ export function Papers({ spaceId }: { spaceId: string }) {
           ? analysis.questions.reduce((sum, item) => sum + (item.marks || 0), 0)
           : null);
         return (
-          <Card key={analysis.document.id}>
+          <Card key={analysis.document.id} className="overflow-hidden transition-shadow duration-200 hover:shadow-raise">
             <div className="flex flex-wrap items-start gap-3 p-4">
               <div className="min-w-0 flex-1 space-y-2">
-                <h3 className="text-md font-medium">{analysis.document.title}</h3>
+                <h3 className="text-md font-medium tracking-[-0.01em]">{analysis.document.title}</h3>
                 <div className="flex flex-wrap gap-1.5">
                   {analysis.questions.length ? (
                     <Badge>{plural(analysis.questions.length, "question")}</Badge>
@@ -281,7 +281,7 @@ function Setup({
   };
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="stagger max-w-2xl space-y-5">
       <div>
         <p className="eyebrow">Set up a sitting</p>
         <h2 className="font-display text-xl">{document.title}</h2>
@@ -299,7 +299,7 @@ function Setup({
             ]}
           />
           {timed === "timed" && (
-            <span className="flex items-center gap-2 text-sm text-ink-2">
+            <span className="animate-pop flex items-center gap-2 text-sm text-ink-2">
               <Input
                 type="number"
                 min={1}
@@ -327,13 +327,13 @@ function Setup({
             ]}
           />
           {scope === "some" && (
-            <ul className="max-h-64 divide-y divide-line overflow-auto rounded-md border border-line bg-surface">
+            <ul className="animate-in max-h-64 divide-y divide-line overflow-auto rounded-md border border-line bg-surface">
               {found.map((item) => (
                 <li key={item.id}>
-                  <label className="flex cursor-pointer items-start gap-2 px-3 py-1.5 text-sm hover:bg-hover">
+                  <label className="flex min-h-9 cursor-pointer items-start gap-2 px-3 py-1.5 text-sm transition-colors duration-150 hover:bg-hover active:bg-selected">
                     <input
                       type="checkbox"
-                      className="mt-1"
+                      className="mt-1 accent-accent"
                       checked={chosen.has(item.id)}
                       onChange={(event) =>
                         setChosen((current) => {
@@ -354,7 +354,7 @@ function Setup({
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="animate-in space-y-2">
           <Notice tone="amber">
             The questions could not be told apart reliably in this paper, so none are listed. Choose how to sit it.
           </Notice>

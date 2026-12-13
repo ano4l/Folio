@@ -23,6 +23,18 @@ export function useTheme() {
     return () => media.removeEventListener("change", apply);
   }, [theme]);
   const setTheme = useCallback((next: Theme) => {
+    // Cross-fade the whole page between schemes where the browser can.
+    const root = document.documentElement,
+      scheme = resolve(next),
+      swap = () => (root.dataset.theme = scheme),
+      doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+    if (
+      root.dataset.theme !== scheme &&
+      doc.startViewTransition &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      doc.startViewTransition(swap);
+    else swap();
     setThemeState(next);
     try {
       localStorage.setItem(KEY, next);

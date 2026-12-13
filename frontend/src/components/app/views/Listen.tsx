@@ -8,7 +8,7 @@ import { newId, type Citation, type Lesson } from "../../workspace/models";
 import { courseConcepts } from "../../workspace/learning";
 import { listeningQueue, normalizeLanguage, type ListenItem } from "../../workspace/access";
 import { useApp } from "../state";
-import { Button, Card, Empty, Notice, Select, Spinner, cn } from "../ui";
+import { Button, Card, Empty, Meter, Notice, Select, Spinner, cn } from "../ui";
 import { Page } from "./docs";
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -241,9 +241,9 @@ export default function Listen() {
     return (
       <Page title="Listen" eyebrow="Courses">
         {data.spaces.length ? (
-          <Card className="divide-y divide-line">
+          <Card className="animate-fade divide-y divide-line">
             {data.spaces.map((item) => (
-              <Link key={item.id} href={`/listen?space=${item.id}`} className="block px-4 py-3 text-base hover:bg-hover">
+              <Link key={item.id} href={`/listen?space=${item.id}`} className="block px-4 py-3 text-base transition-colors duration-150 hover:bg-hover active:bg-selected">
                 {item.name}
               </Link>
             ))}
@@ -258,7 +258,7 @@ export default function Listen() {
   const part = item?.segments[segment];
   return (
     <Page title="Listen" eyebrow={space.name} subtitle="Lessons, summaries and revision cards read aloud.">
-      <div className="flex max-w-2xl flex-col gap-4">
+      <div className="stagger flex max-w-2xl flex-col gap-4">
         <p className="text-sm text-ink-2">
           This uses your device&apos;s own voice. It keeps working offline once this page is open, as long as the voice
           you pick is installed on the device.
@@ -278,8 +278,8 @@ export default function Listen() {
         ) : (
           <Card className="p-4">
             <p className="eyebrow">{item ? KIND_LABEL[item.kind] : ""}</p>
-            <h2 className="mt-1 font-display text-lg">{item?.title}</h2>
-            <p className="mt-2 min-h-12 text-base text-ink-2" aria-live="polite">
+            <h2 key={item?.id} className="animate-fade mt-1 font-display text-lg">{item?.title}</h2>
+            <p key={`${item?.id}:${segment}:${playing}`} className="animate-fade mt-2 min-h-12 text-base text-ink-2" aria-live="polite">
               {playing && part ? part.text : "Press play to start."}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -288,12 +288,12 @@ export default function Listen() {
               </Button>
               {playing ? (
                 <Button variant="primary" onClick={pause} disabled={!supported}>
-                  <Pause size={15} />
+                  <Pause key="pause" size={15} className="animate-pop" />
                   Pause
                 </Button>
               ) : (
                 <Button variant="primary" disabled={!supported} onClick={() => start(position.current.i, position.current.j)}>
-                  <Play size={15} />
+                  <Play key="play" size={15} className="animate-pop" />
                   Play
                 </Button>
               )}
@@ -364,11 +364,11 @@ export default function Listen() {
                     disabled={!supported}
                     onClick={() => start(at)}
                     className={cn(
-                      "flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover disabled:opacity-60",
-                      at === index && "bg-selected",
+                      "transition-ui flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover active:bg-selected disabled:opacity-60",
+                      at === index && "bg-selected font-medium",
                     )}
                   >
-                    <span className="w-24 shrink-0 text-xs text-ink-3">{KIND_LABEL[entry.kind]}</span>
+                    <span className="w-24 shrink-0 text-xs text-ink-3 transition-colors duration-150">{KIND_LABEL[entry.kind]}</span>
                     <span className="min-w-0 flex-1 truncate">{entry.title}</span>
                   </button>
                 </li>
@@ -390,9 +390,10 @@ export default function Listen() {
             {making ? (
               <>
                 <Spinner size={14} />
-                <span className="text-sm text-ink-2">
+                <span className="text-sm text-ink-2 tabular-nums">
                   {making.done + 1} of {making.total}: {making.title}
                 </span>
+                <Meter className="w-full" value={(making.done / making.total) * 100} />
                 <Button size="sm" onClick={() => stopMaking.current?.abort()}>
                   <Square size={13} />
                   Stop
@@ -405,7 +406,7 @@ export default function Listen() {
             )}
           </div>
           {playing && !making && <p className="mt-2 text-xs text-ink-3">Pause playback to make lessons.</p>}
-          {makeNote && <p className="mt-2 text-sm text-ink-2">{makeNote}</p>}
+          {makeNote && <p key={makeNote} className="animate-pop mt-2 text-sm text-ink-2">{makeNote}</p>}
         </Card>
       </div>
     </Page>

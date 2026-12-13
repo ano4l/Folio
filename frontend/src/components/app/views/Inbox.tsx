@@ -43,7 +43,7 @@ export default function Inbox() {
           Everything in your library belongs to a space.
         </Empty>
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="stagger flex flex-col gap-6">
           {unfiled.length > 0 && (
             <section>
               <SectionTitle>To file · {unfiled.length}</SectionTitle>
@@ -92,7 +92,7 @@ export default function Inbox() {
                   {unsure.map((candidate) => (
                     <li
                       key={candidate.key}
-                      className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0"
+                      className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2.5 transition-colors duration-150 last:border-b-0 hover:bg-hover"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-base font-medium">
@@ -101,7 +101,7 @@ export default function Inbox() {
                         <button
                           type="button"
                           onClick={() => app.showSource(candidate.documentId, candidate.page)}
-                          className="clamp-2 text-left text-sm text-ink-2 hover:text-accent"
+                          className="clamp-2 text-left text-sm text-ink-2 transition-colors duration-150 hover:text-accent"
                         >
                           {candidate.title}
                           {candidate.page ? `, p. ${candidate.page}` : ""}: “{candidate.excerpt}”

@@ -8,20 +8,24 @@ import { cacheAvailable, downloadCourse, removeCourseDownload, useCourseDownload
 import { activityCsv, download } from "../../workspace/exports";
 import { useApp } from "../state";
 import { useTheme, type Theme } from "../theme";
-import { Button, Card, Dialog, Field, Input, Notice, Segmented, Select } from "../ui";
+import { Button, Card, Dialog, Field, Input, Meter, Notice, Segmented, Select, Switch } from "../ui";
 import { Page } from "./docs";
 
 
 function Row({ title, detail, children }: { title: string; detail?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-subtle/60">
       <div className="min-w-0 flex-1">
         <p className="text-base font-medium">{title}</p>
-        {detail && <p className="text-sm text-ink-2">{detail}</p>}
+        {detail && <p className="text-sm text-ink-2 tabular-nums">{detail}</p>}
       </div>
       {children}
     </div>
   );
+}
+
+function SettingsLabel({ children }: { children: ReactNode }) {
+  return <h2 className="eyebrow mb-2">{children}</h2>;
 }
 
 function CourseDownloadRow({
@@ -69,10 +73,11 @@ function CourseDownloadRow({
       <Button size="sm" busy={!!progress} disabled={!documents.length || !cacheAvailable()} onClick={() => void run()}>
         {state.saved && state.saved < state.total ? "Download the rest" : "Download"}
       </Button>
+      {progress && <Meter className="w-full" value={(progress.done / Math.max(1, progress.total)) * 100} />}
       {state.saved > 0 && (
         <Button
           size="sm"
-          className="text-danger"
+          className="text-danger hover:border-danger/40 hover:bg-danger-soft"
           disabled={!!progress}
           onClick={() => {
             void removeCourseDownload(space).then(() => {
@@ -111,9 +116,9 @@ export default function Settings() {
 
   return (
     <Page title="Settings">
-      <div className="flex flex-col gap-6">
+      <div className="stagger flex flex-col gap-6">
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-ink-2">Account</h2>
+          <SettingsLabel>Account</SettingsLabel>
           <Card className="divide-y divide-line">
             <Row title={app.user.displayName} detail={app.user.email}>
               <Button onClick={() => void app.logout()}>
@@ -142,7 +147,7 @@ export default function Settings() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-ink-2">Preferences</h2>
+          <SettingsLabel>Preferences</SettingsLabel>
           <Card className="divide-y divide-line">
             <Row title="Appearance">
               <Segmented<Theme>
@@ -182,25 +187,21 @@ export default function Settings() {
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-ink-2">Data and offline</h2>
+          <SettingsLabel>Data and offline</SettingsLabel>
           <Card className="divide-y divide-line">
             <Row
               title="Low-data mode"
               detail="Skips document previews, opens documents as text, and loads the original pages only when you choose Pages. Nothing is downloaded automatically."
             >
-              <Segmented<"on" | "off">
+              <Switch
                 label="Low-data mode"
-                value={lowData ? "on" : "off"}
+                checked={lowData}
                 onChange={(value) =>
                   app.update((previous) => ({
                     ...previous,
-                    preferences: { ...previous.preferences, lowData: value === "on" },
+                    preferences: { ...previous.preferences, lowData: value },
                   }))
                 }
-                options={[
-                  { value: "off", label: "Off" },
-                  { value: "on", label: "On" },
-                ]}
               />
             </Row>
             <Row
@@ -226,13 +227,13 @@ export default function Settings() {
                 />
               ))
             ) : (
-              <p className="px-4 py-3 text-sm text-ink-2">Courses you add appear here, so you can save their files for offline reading.</p>
+              <p className="animate-fade px-4 py-3 text-sm text-ink-2">Courses you add appear here, so you can save their files for offline reading.</p>
             )}
           </Card>
         </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-ink-2">Your data</h2>
+          <SettingsLabel>Your data</SettingsLabel>
           <Card className="divide-y divide-line">
             <Row title="Sync" detail={syncText}>
               {sync.status !== "unavailable" && (
@@ -250,7 +251,7 @@ export default function Settings() {
               title="Delete study data"
               detail="Removes every course, note, card, quiz, conversation, highlight and task. Documents stay in your library."
             >
-              <Button className="text-danger" onClick={() => setWipe(true)}>
+              <Button className="text-danger hover:border-danger/40 hover:bg-danger-soft" onClick={() => setWipe(true)}>
                 Delete
               </Button>
             </Row>
@@ -259,7 +260,7 @@ export default function Settings() {
 
         <section>
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-ink-2">Activity on this device</h2>
+            <h2 className="eyebrow">Activity on this device</h2>
             <Button
               size="sm"
               variant="ghost"
@@ -276,7 +277,7 @@ export default function Settings() {
             {activity.length ? (
               <ul className="divide-y divide-line">
                 {activity.map((item) => (
-                  <li key={item.id} className="flex items-baseline gap-3 px-4 py-2">
+                  <li key={item.id} className="animate-fade flex items-baseline gap-3 px-4 py-2 transition-colors duration-150 hover:bg-subtle/60">
                     <span className="w-32 shrink-0 text-xs text-ink-3 tabular-nums">
                       {new Date(item.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                     </span>

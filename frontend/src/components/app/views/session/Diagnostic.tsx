@@ -5,7 +5,7 @@ import { diagnosticConcepts, quizRef, recordAttempt } from "../../../workspace/l
 import { newId, type Concept, type Question, type Space, type VaultDocument } from "../../../workspace/models";
 import { useApp } from "../../state";
 import { requestQuestions } from "../../quiz";
-import { Button, Card, Meter, Notice, Spinner, cn } from "../../ui";
+import { Button, Card, Collapse, Meter, Notice, Skeleton, Spinner, cn } from "../../ui";
 import { LevelBadge, masteryOf, needMore, rangeWords } from "./shared";
 
 type Item = { concept: Concept; question: Question };
@@ -124,11 +124,16 @@ export default function Diagnostic({
 
   if (phase === "preparing")
     return (
-      <Card className="flex flex-col items-start gap-3 p-5">
+      <Card className="animate-in flex flex-col items-start gap-3 p-5">
         <p className="flex items-center gap-2 text-base">
           <Spinner size={14} />
           Writing questions from your documents. This can take up to a minute.
         </p>
+        <div aria-hidden className="flex w-full flex-col gap-2">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-9 w-full rounded-md" />
+        </div>
         <Button variant="ghost" onClick={onStop}>
           Skip the check
         </Button>
@@ -137,7 +142,7 @@ export default function Diagnostic({
 
   if (phase === "failed")
     return (
-      <Card className="flex flex-col items-start gap-3 p-5">
+      <Card className="animate-in flex flex-col items-start gap-3 p-5">
         <p className="text-base font-medium">The check could not start.</p>
         <Notice tone="amber">{failure}</Notice>
         <p className="text-sm text-ink-2">
@@ -154,7 +159,7 @@ export default function Diagnostic({
       return { concept, asked: asked.length, right, level: mastery.find((m) => m.concept.id === concept.id) };
     });
     return (
-      <div className="flex flex-col gap-4">
+      <div className="stagger flex flex-col gap-4">
         <div>
           <p className="eyebrow">Course check</p>
           <h2 className="mt-1 font-display text-xl">Where you are starting from</h2>
@@ -163,10 +168,10 @@ export default function Diagnostic({
             enough answers behind it.
           </p>
         </div>
-        <Card className="divide-y divide-line">
+        <Card className="divide-y divide-line overflow-hidden">
           {rows.map(({ concept, asked, right, level }) => (
-            <div key={concept.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-              <span className="min-w-0 flex-1 text-base font-medium">{concept.name}</span>
+            <div key={concept.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors duration-150 hover:bg-hover">
+              <span className="min-w-0 flex-1 truncate text-base font-medium" title={concept.name}>{concept.name}</span>
               <span className="text-sm text-ink-2 tabular-nums">
                 {asked ? `${right} of ${asked} right` : "No questions written"}
               </span>
@@ -186,7 +191,7 @@ export default function Diagnostic({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="animate-fade flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <Meter value={(position / items.length) * 100} className="flex-1" />
         <span className="text-xs text-ink-3 tabular-nums">
@@ -196,9 +201,10 @@ export default function Diagnostic({
           Stop the check
         </Button>
       </div>
+      <div key={position} className="animate-slide-left flex flex-col gap-4">
       <div>
         <p className="eyebrow">{current.concept.name}</p>
-        <h2 className="mt-1 text-md font-semibold">{current.question.prompt}</h2>
+        <h2 className="mt-1 text-md font-semibold tracking-[-0.01em]">{current.question.prompt}</h2>
       </div>
       <div className="flex flex-col gap-2">
         {current.question.options.map((option, optionIndex) => {
@@ -211,26 +217,32 @@ export default function Diagnostic({
               disabled={chosen !== undefined}
               onClick={() => choose(optionIndex)}
               className={cn(
-                "flex items-start gap-3 rounded-md border px-3 py-2.5 text-left text-base transition-colors",
+                "transition-ui flex items-start gap-3 rounded-md border px-3 py-2.5 text-left text-base",
                 right
-                  ? "border-success bg-success-soft"
+                  ? "animate-ring border-success bg-success-soft [--ring-color:var(--success)]"
                   : wrong
-                    ? "border-danger bg-danger-soft"
+                    ? "animate-shake border-danger bg-danger-soft"
                     : chosen === undefined
-                      ? "border-line bg-surface hover:border-accent hover:bg-accent-soft"
+                      ? "press border-line bg-surface shadow-xs hover:border-accent hover:bg-accent-soft active:bg-selected"
                       : "border-line bg-surface opacity-60",
               )}
             >
-              <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs font-semibold text-ink-2">
-                {right ? <Check size={12} /> : wrong ? <X size={12} /> : String.fromCharCode(65 + optionIndex)}
+              <span
+                className={cn(
+                  "transition-ui mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                  right ? "border-success text-success" : wrong ? "border-danger text-danger" : "border-line-strong text-ink-2",
+                )}
+              >
+                {right ? <Check size={12} className="animate-pop" /> : wrong ? <X size={12} className="animate-pop" /> : String.fromCharCode(65 + optionIndex)}
               </span>
               <span className="flex-1">{option}</span>
             </button>
           );
         })}
       </div>
-      {chosen !== undefined && (
-        <div className="animate-in rounded-md border border-line bg-subtle p-3">
+      <Collapse open={chosen !== undefined}>
+        {chosen !== undefined && (
+        <div className="rounded-md border border-line bg-subtle p-3">
           <p className={cn("text-sm font-semibold", chosen === current.question.correctIndex ? "text-success" : "text-danger")}>
             {chosen === current.question.correctIndex ? "Correct" : "Not quite"}
           </p>
@@ -238,7 +250,7 @@ export default function Diagnostic({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+              className="transition-ui press inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
               onClick={() => app.showSource(current.question.sourceDocumentId, current.question.sourcePage)}
             >
               <BookOpen size={14} />
@@ -250,7 +262,9 @@ export default function Diagnostic({
             </Button>
           </div>
         </div>
-      )}
+        )}
+      </Collapse>
+      </div>
     </div>
   );
 }

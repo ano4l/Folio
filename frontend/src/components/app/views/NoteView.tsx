@@ -57,7 +57,7 @@ function PassageView({
         <button
           type="button"
           onClick={() => app.showSource(documentId, page || null)}
-          className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:underline"
+          className="link-line mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent"
         >
           <BookOpen size={12} />
           {documentTitle || "Source"}
@@ -162,7 +162,7 @@ function FlashcardView({
       onCopy={stop}
       onBeforeInput={stop}
       onInput={stop}
-      className="w-full rounded-md border border-line bg-surface"
+      className="w-full rounded-md border border-line bg-surface transition-[border-color,box-shadow] duration-150 focus-within:border-line-strong focus-within:shadow-xs"
     >
       <div className="grid sm:grid-cols-2">
         <label className="block border-b border-line p-3 sm:border-r sm:border-b-0">
@@ -194,12 +194,12 @@ function FlashcardView({
           Flashcard
         </span>
         {card ? (
-          <span className="flex items-center gap-1 text-xs font-medium text-success">
+          <span className="animate-pop flex items-center gap-1 text-xs font-medium text-success">
             <Check size={12} />
             In review deck
           </span>
         ) : (
-          <button type="button" onClick={add} className="text-xs font-medium text-accent hover:underline">
+          <button type="button" onClick={add} className="transition-ui press link-line text-xs font-medium text-accent">
             Add to review deck
           </button>
         )}
@@ -575,7 +575,7 @@ function NoteEditor({
               <X size={16} />
             </IconButton>
           )}
-          <p className="min-w-0 flex-1 truncate px-1 text-sm text-ink-3">
+          <p className="min-w-0 flex-1 truncate px-1 text-sm text-ink-3 tabular-nums">
             {space?.name || "Notes"}
             {note.updatedAt
               ? ` · Edited ${new Date(note.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
@@ -671,7 +671,7 @@ function NoteEditor({
               placeholder="Untitled"
               aria-label="Note title"
               className={cn(
-                "w-full bg-transparent px-[54px] font-semibold tracking-tight outline-none placeholder:text-ink-3",
+                "w-full bg-transparent px-[54px] font-semibold tracking-tight outline-none transition-colors duration-150 placeholder:text-ink-3 placeholder:transition-colors focus:placeholder:text-ink-3/60",
                 compact ? "text-lg" : "text-xl",
               )}
             />
@@ -679,7 +679,7 @@ function NoteEditor({
               <button
                 type="button"
                 onClick={() => app.showSource(source.id, note.sourcePage)}
-                className="mx-[54px] mt-1 inline-flex max-w-[calc(100%-108px)] items-center gap-1.5 text-sm text-ink-2 hover:text-accent"
+                className="transition-ui press animate-in mx-[54px] mt-1 inline-flex max-w-[calc(100%-108px)] items-center gap-1.5 text-sm text-ink-2 hover:text-accent"
               >
                 <BookOpen size={13} className="shrink-0" />
                 <span className="truncate">
@@ -689,7 +689,7 @@ function NoteEditor({
               </button>
             )}
             {empty && (
-              <div className="mx-[54px] mt-4 flex flex-wrap items-center gap-2">
+              <div className="animate-in mx-[54px] mt-4 flex flex-wrap items-center gap-2">
                 <span className="text-sm text-ink-3">Start from</span>
                 {TEMPLATES.map((template) => (
                   <button
@@ -699,7 +699,7 @@ function NoteEditor({
                       editor.replaceBlocks(editor.document, template.blocks() as Blocks);
                       editor.focus();
                     }}
-                    className="h-7 rounded-full border border-line px-2.5 text-sm text-ink-2 hover:border-accent hover:text-accent"
+                    className="transition-ui press h-7 rounded-full border border-line px-2.5 text-sm text-ink-2 hover:border-accent hover:text-accent active:bg-accent-soft"
                   >
                     {template.name}
                   </button>

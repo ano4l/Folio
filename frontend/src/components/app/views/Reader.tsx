@@ -47,7 +47,7 @@ import {
   Notice,
   Popover,
   Segmented,
-  Spinner,
+  Skeleton,
   cn,
 } from "../ui";
 
@@ -319,7 +319,10 @@ export default function Reader({
     return (
       <div className="flex h-full items-center justify-center p-6">
         {app.loading ? (
-          <Spinner />
+          <div role="status" aria-label="Loading" className="flex w-full max-w-xl flex-col items-center gap-3">
+            <Skeleton className="h-4 w-48 rounded-sm" />
+            <Skeleton className="h-[60dvh] w-full rounded-sm" />
+          </div>
         ) : (
           <Empty
             title="This document isn't in your library"
@@ -396,7 +399,7 @@ export default function Reader({
             <IconButton label="Zoom out" disabled={zoom <= 0.6} onClick={() => setZoom(Math.max(0.6, zoom - 0.15))}>
               <Minus size={15} />
             </IconButton>
-            <span className="w-10 text-center text-xs text-ink-3 tabular-nums">{Math.round(zoom * 100)}%</span>
+            <span className="w-10 text-center text-xs text-ink-3 tabular-nums transition-colors duration-150">{Math.round(zoom * 100)}%</span>
             <IconButton label="Zoom in" disabled={zoom >= 2} onClick={() => setZoom(Math.min(2, zoom + 0.15))}>
               <Plus size={15} />
             </IconButton>
@@ -420,11 +423,11 @@ export default function Reader({
                 .slice()
                 .sort((a, b) => (a.page || 0) - (b.page || 0))
                 .map((item) => (
-                  <li key={item.id} className="group flex items-start gap-2 rounded-sm px-2 py-1.5 hover:bg-hover">
-                    <span className="mt-1 size-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => goToPage(item.page)}>
+                  <li key={item.id} className="animate-fade group flex items-start gap-2 rounded-sm px-2 py-1.5 transition-colors duration-150 hover:bg-hover">
+                    <span className="mt-1 size-2.5 shrink-0 rounded-full transition-transform duration-150 ease-spring group-hover:scale-125" style={{ background: item.color }} />
+                    <button type="button" className="press min-w-0 flex-1 text-left transition-transform duration-150" onClick={() => goToPage(item.page)}>
                       <span className="clamp-3 text-sm">{item.text}</span>
-                      <span className="text-xs text-ink-3">{item.page ? `Page ${item.page}` : "Text"}</span>
+                      <span className="text-xs text-ink-3 tabular-nums">{item.page ? `Page ${item.page}` : "Text"}</span>
                     </button>
                     <IconButton label="Remove highlight" tip={false} onClick={() => removeHighlight(item.id)}>
                       <Trash2 size={13} />
@@ -497,7 +500,7 @@ export default function Reader({
         </Menu>
       </header>
       {searching && (
-        <div className="border-b border-line bg-surface px-3 py-2">
+        <div className="animate-in border-b border-line bg-surface px-3 py-2">
           <div className="flex items-center gap-2">
             <Input
               autoFocus
@@ -518,9 +521,9 @@ export default function Reader({
                   <button
                     type="button"
                     onClick={() => goToPage(match.page)}
-                    className="flex w-full gap-2 rounded-sm px-2 py-1 text-left text-sm hover:bg-hover"
+                    className="transition-ui flex w-full gap-2 rounded-sm px-2 py-1 text-left text-sm hover:bg-hover active:bg-selected"
                   >
-                    <span className="w-10 shrink-0 text-xs text-ink-3">{match.page ? `p. ${match.page}` : "—"}</span>
+                    <span className="w-10 shrink-0 text-xs text-ink-3 tabular-nums">{match.page ? `p. ${match.page}` : "—"}</span>
                     <span className="truncate text-ink-2">{match.snippet}</span>
                   </button>
                 </li>
@@ -540,7 +543,7 @@ export default function Reader({
           <div
             style={{ left: pick.x, top: Math.max(4, pick.y) }}
             onMouseUp={(event) => event.stopPropagation()}
-            className="animate-fade absolute z-20 flex h-9 items-center gap-0.5 rounded-md border border-line bg-surface px-1 shadow-pop"
+            className="animate-pop absolute z-20 flex h-9 items-center gap-0.5 rounded-md border border-line bg-surface px-1 shadow-pop"
           >
             {COLORS.map((color) => (
               <button
@@ -549,9 +552,9 @@ export default function Reader({
                 aria-label="Highlight"
                 title="Highlight"
                 onClick={() => addHighlight(color)}
-                className="flex size-7 items-center justify-center rounded-sm hover:bg-hover"
+                className="transition-ui press-sm flex size-7 items-center justify-center rounded-sm hover:bg-hover active:bg-selected"
               >
-                <span className="size-3.5 rounded-full" style={{ background: color }} />
+                <span className="size-3.5 rounded-full transition-transform duration-150 ease-spring hover:scale-125" style={{ background: color }} />
               </button>
             ))}
             <span className="mx-0.5 h-5 w-px bg-line" />
@@ -617,9 +620,9 @@ export default function Reader({
         ) : mode === "original" && source?.kind !== "other" && !sourceError ? (
           <div className={cn("mx-auto flex flex-col items-center gap-3", compact ? "p-3" : "p-6")}>
             {!source || (source.kind === "pdf" && !pdf) ? (
-              <div className="flex h-60 items-center gap-2 text-sm text-ink-3">
-                <Spinner size={14} />
-                Loading pages
+              <div role="status" className="flex flex-col items-center gap-3">
+                <Skeleton className="rounded-sm" style={{ width: pageWidth, height: Math.round(pageWidth * 1.414) }} />
+                <span className="sr-only">Loading pages</span>
               </div>
             ) : source.kind === "image" ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -646,7 +649,7 @@ export default function Reader({
             )}
           </div>
         ) : (
-          <div className={cn("mx-auto max-w-3xl", compact ? "p-4" : "px-8 py-6")}>
+          <div className={cn("animate-fade mx-auto max-w-3xl", compact ? "p-4" : "px-8 py-6")}>
             {sourceError && <Notice tone="amber">{sourceError}</Notice>}
             {lowData && !pickedPages && !sourceError && (
               <p className="mb-4 text-sm text-ink-3">
@@ -702,7 +705,7 @@ export default function Reader({
 
 function Summary({ doc }: { doc: VaultDocument }) {
   return (
-    <div className="mx-auto max-w-2xl px-6 py-6">
+    <div className="animate-in mx-auto max-w-2xl px-6 py-6">
       <h2 className="font-display text-lg">{doc.title}</h2>
       <p className="mt-1 text-sm text-ink-3">
         {doc.type} · {doc.pages > 0 ? `${doc.pages} pages` : "Page count unavailable"} · Added {doc.date}

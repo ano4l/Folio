@@ -15,7 +15,7 @@ import {
   type SittingQuestion,
 } from "../../../workspace/papers";
 import { useApp } from "../../state";
-import { Badge, Button, Input, Meter, Notice, Spinner, cn } from "../../ui";
+import { Badge, Button, CountUp, Input, Meter, Notice, Ring, Spinner, cn } from "../../ui";
 import { fmtDuration, fmtMarks, plural } from "./shared";
 
 type Run = { done: number; total: number; label: string };
@@ -193,7 +193,7 @@ function ReviewInner({ paper, onBack }: { paper: Sitting; onBack: () => void }) 
   const unavailable = !!problem;
 
   return (
-    <div className="space-y-5">
+    <div className="stagger space-y-5">
       <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{paper.finishedAt ? "Result" : "Review"}</p>
@@ -202,8 +202,22 @@ function ReviewInner({ paper, onBack }: { paper: Sitting; onBack: () => void }) 
         <Button onClick={onBack}>Back to papers</Button>
       </div>
 
-      <section className="rounded-md border border-line bg-surface p-4 sm:p-5">
-        <p className="font-display text-xl">{resultLine(score)}</p>
+      <section className="rounded-md border border-line bg-surface p-4 shadow-xs sm:p-5">
+        <div className="flex items-start gap-4">
+          {score.marked > 0 && score.available > 0 && (
+            <Ring
+              value={(score.awarded / score.available) * 100}
+              size={64}
+              stroke={5}
+              tone={score.awarded / score.available < 0.5 ? "danger" : score.awarded / score.available < 0.7 ? "amber" : "accent"}
+            >
+              <span className="text-sm font-semibold">
+                <CountUp value={Math.round((score.awarded / score.available) * 100)} />%
+              </span>
+            </Ring>
+          )}
+          <p className="min-w-0 flex-1 font-display text-xl">{resultLine(score)}</p>
+        </div>
         {score.marked > 0 && <Meter value={(score.awarded / score.available) * 100} className="mt-3 max-w-sm" />}
         <p className="mt-3 font-mono text-xs text-ink-3">
           Time used {fmtDuration(seconds)}
@@ -224,14 +238,14 @@ function ReviewInner({ paper, onBack }: { paper: Sitting; onBack: () => void }) 
       {score.concepts.length > 0 && (
         <section>
           <p className="eyebrow mb-2">Concepts this paper tested, weakest first</p>
-          <ul className="divide-y divide-line rounded-md border border-line bg-surface">
+          <ul className="stagger divide-y divide-line rounded-md border border-line bg-surface">
             {score.concepts.map((item) => {
               const share = item.available ? item.awarded / item.available : 0;
               return (
-                <li key={item.conceptId} className="flex items-center gap-3 px-3 py-2">
+                <li key={item.conceptId} className="flex items-center gap-3 px-3 py-2 transition-colors duration-150 hover:bg-hover">
                   <span className="min-w-0 flex-1 truncate text-base">{names.get(item.conceptId) || item.conceptId}</span>
                   <Meter value={share * 100} className="hidden w-32 sm:block" />
-                  <span className="w-28 text-right font-mono text-xs text-ink-2">
+                  <span className="w-28 text-right font-mono text-xs text-ink-2 tabular-nums">
                     {fmtMarks(item.awarded)} of {fmtMarks(item.available)}
                     <span className="text-ink-3"> · {plural(item.questions, "question")}</span>
                   </span>
@@ -297,6 +311,7 @@ function ReviewInner({ paper, onBack }: { paper: Sitting; onBack: () => void }) 
             The memo has no readable text, so answers cannot be checked against it. They get feedback only.
           </Notice>
         )}
+        <div className="stagger space-y-3">
         {paper.questions.map((question) => (
           <AnswerCard
             key={question.id}
@@ -309,6 +324,7 @@ function ReviewInner({ paper, onBack }: { paper: Sitting; onBack: () => void }) 
             onShow={() => showSource(paper.documentId, question.page)}
           />
         ))}
+        </div>
       </section>
     </div>
   );
@@ -360,7 +376,7 @@ function AnswerCard({
     });
 
   return (
-    <article className="rounded-md border border-line bg-surface">
+    <article className="rounded-md border border-line bg-surface transition-shadow duration-200 hover:shadow-raise">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
         <span className="eyebrow">{question.label}</span>
         {typeof marks === "number" && <span className="font-mono text-xs text-ink-3">{plural(marks, "mark")}</span>}
@@ -385,7 +401,7 @@ function AnswerCard({
         {done && !real && question.feedback && <Badge>Feedback only</Badge>}
         {done && !real && !question.feedback && <Badge>Not marked yet</Badge>}
         {question.page !== null && (
-          <button type="button" onClick={onShow} className="text-sm text-accent underline-offset-2 hover:underline">
+          <button type="button" onClick={onShow} className="transition-ui press text-sm text-accent underline-offset-2 hover:underline">
             Show in paper
           </button>
         )}
@@ -407,7 +423,7 @@ function AnswerCard({
           )}
         </div>
         {done && question.feedback && (
-          <div className="space-y-1">
+          <div className="animate-in space-y-1">
             {!real && <p className="text-sm font-medium text-amber">{reason}</p>}
             <p className="text-base whitespace-pre-wrap">{question.feedback}</p>
             {!!question.missing?.length && (

@@ -101,7 +101,7 @@ export default function Applications() {
     const info = closingInfo(item);
     if (!info) return null;
     return (
-      <span className={cn("text-sm", info.urgent ? "font-medium text-amber" : "text-ink-3")}>{info.text}</span>
+      <span className={cn("text-sm transition-colors duration-300", info.urgent ? "font-medium text-amber" : "text-ink-3")}>{info.text}</span>
     );
   };
 
@@ -121,12 +121,12 @@ export default function Applications() {
           setOverColumn(null);
         }}
         className={cn(
-          "flex cursor-grab items-start gap-1 rounded-md border border-line bg-surface p-2.5",
-          dragging === item.id && "opacity-50",
+          "lift animate-pop flex cursor-grab items-start gap-1 rounded-md border border-line bg-surface p-2.5 active:cursor-grabbing",
+          dragging === item.id && "scale-[0.98] opacity-50",
         )}
       >
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => setOpenId(item.id)} className="block w-full text-left">
+          <button type="button" onClick={() => setOpenId(item.id)} className="block w-full text-left transition-colors duration-150 hover:text-accent">
             <span className="block truncate text-base font-medium">{titleOf(item)}</span>
             {item.organisation && item.role && (
               <span className="block truncate text-sm text-ink-2">{item.organisation}</span>
@@ -211,7 +211,7 @@ export default function Applications() {
           </div>
 
           {view === "board" ? (
-            <div className="scroll-area -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+            <div key="board" className="scroll-area animate-fade -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
               {pipeline.map((step) => {
                 const items = shown.filter((item) => item.status === step.status);
                 return (
@@ -232,8 +232,8 @@ export default function Applications() {
                       setOverColumn(null);
                     }}
                     className={cn(
-                      "flex w-64 shrink-0 flex-col rounded-md bg-subtle p-2",
-                      overColumn === step.status && "ring-2 ring-accent/40",
+                      "flex w-64 shrink-0 flex-col rounded-md bg-subtle p-2 transition-[box-shadow,background-color] duration-150",
+                      overColumn === step.status && "bg-accent-soft ring-2 ring-accent/40",
                     )}
                   >
                     <h2 className="mb-2 px-1 text-sm font-semibold text-ink-2">
@@ -245,10 +245,10 @@ export default function Applications() {
               })}
             </div>
           ) : (
-            <div>
+            <div key="list" className="animate-fade">
               <div className="mb-1.5 flex justify-end">
                 <Button size="sm" variant="ghost" onClick={() => setOldestFirst(!oldestFirst)}>
-                  <ArrowDownUp size={14} />
+                  <ArrowDownUp size={14} className={cn("transition-transform duration-200", !oldestFirst && "rotate-180")} />
                   Closing date: {oldestFirst ? "soonest first" : "latest first"}
                 </Button>
               </div>
@@ -256,7 +256,7 @@ export default function Applications() {
                 {sorted.map((item) => (
                   <li
                     key={item.id}
-                    className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0"
+                    className="flex min-h-12 items-center gap-3 border-b border-line px-3 py-1.5 transition-colors duration-150 last:border-b-0 hover:bg-hover"
                   >
                     <button type="button" onClick={() => setOpenId(item.id)} className="min-w-0 flex-1 text-left">
                       <span className="block truncate text-base font-medium">{titleOf(item)}</span>
@@ -265,7 +265,9 @@ export default function Applications() {
                       )}
                     </button>
                     <Badge className="max-md:hidden">{typeLabels[item.type]}</Badge>
-                    <Badge tone="accent">{statusLabel(item.status)}</Badge>
+                    <Badge key={item.status} tone="accent" className="animate-bump">
+                      {statusLabel(item.status)}
+                    </Badge>
                     <span className="w-36 shrink-0 text-right">{deadline(item)}</span>
                     {moveMenu(item)}
                   </li>
@@ -276,13 +278,13 @@ export default function Applications() {
           )}
 
           {withRequirements >= 2 && counts.length > 0 && (
-            <section className="mt-8">
+            <section className="animate-in mt-8">
               <h2 className="mb-2 text-sm font-semibold text-ink-2">What employers keep asking for</h2>
               <ul className="rounded-md border border-line bg-surface">
                 {counts.slice(0, 12).map((entry) => (
                   <li
                     key={entry.text}
-                    className="flex items-center gap-3 border-b border-line px-3 py-1.5 text-base last:border-b-0"
+                    className="flex items-center gap-3 border-b border-line px-3 py-1.5 text-base transition-colors duration-150 last:border-b-0 hover:bg-hover"
                   >
                     <span className="min-w-0 flex-1 truncate">{entry.text}</span>
                     <span className="shrink-0 font-mono text-xs text-ink-3">{entry.count} adverts</span>

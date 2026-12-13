@@ -47,7 +47,11 @@ export function LevelBadge({ item }: { item: Pick<ConceptMastery, "enough" | "le
       : item.level === "weak"
         ? "danger"
         : "neutral";
-  return <Badge tone={tone}>{levelWord(item)}</Badge>;
+  return (
+    <Badge tone={tone} className="transition-colors duration-200">
+      {levelWord(item)}
+    </Badge>
+  );
 }
 
 /** The estimate as a range from low to high on a 0 to 100 track. */
@@ -61,7 +65,7 @@ export function RangeBar({ low, high, className }: { low: number; high: number; 
       className={cn("relative h-2 rounded-full bg-subtle", className)}
     >
       <span
-        className="absolute top-0 h-full rounded-full bg-accent"
+        className="animate-grow absolute top-0 h-full rounded-full bg-accent"
         style={{ left: `${from}%`, width: `${Math.max(2, to - from)}%` }}
       />
     </div>

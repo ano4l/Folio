@@ -6,7 +6,7 @@ import { courseReadiness, nextConcept, orderByPrereqs } from "../../workspace/le
 import { activityDays, cardStage, daysUntil, plural, weekStats } from "../../workspace/study";
 import { useApp, useSpace } from "../state";
 import { QuizSetup, useCourseConcepts } from "../quiz";
-import { Button, Card, Empty, SectionTitle, Tooltip, cn } from "../ui";
+import { Button, Card, CountUp, Empty, SectionTitle, Skeleton, Tooltip, cn } from "../ui";
 import ConceptEditor from "./session/ConceptEditor";
 import { LevelBadge, RangeBar, masteryOf, moreAnswers, rangeWords } from "./session/shared";
 
@@ -39,13 +39,20 @@ export default function Progress({ spaceId }: { spaceId: string }) {
 
   const session = `/session?space=${spaceId}`;
   const empty = !concepts.length;
+  const loading = app.loading && !app.documents.length && empty;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="stagger flex flex-col gap-6">
       <Card className="p-5">
-        {empty ? (
+        {loading ? (
+          <div aria-hidden className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        ) : empty ? (
           <>
-            <p className="font-display text-lg">No concepts yet</p>
+            <p className="animate-in font-display text-lg">No concepts yet</p>
             <p className="mt-1 text-base text-ink-2">
               {docs.length
                 ? "Folio could not read any topics from your documents. Add the concepts yourself below, or suggest them from your sources."
@@ -56,7 +63,7 @@ export default function Progress({ spaceId }: { spaceId: string }) {
           <>
             <p className="eyebrow">Where you stand</p>
             <p className="mt-1 font-display text-lg">
-              {readiness.assessed} of {readiness.total} concepts assessed.
+              <CountUp value={readiness.assessed} /> of {readiness.total} concepts assessed.
               {readiness.assessed ? ` Of those, ${readiness.secure} secure.` : " None has enough evidence yet."}
             </p>
             <p className="mt-1 text-sm text-ink-2">
@@ -92,7 +99,7 @@ export default function Progress({ spaceId }: { spaceId: string }) {
         )}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="stagger grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0">
           <SectionTitle
             action={
@@ -114,19 +121,28 @@ export default function Progress({ spaceId }: { spaceId: string }) {
               />
             </div>
           )}
-          {empty ? (
+          {loading ? (
+            <Card className="divide-y divide-line">
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} aria-hidden className="flex flex-col gap-2 px-4 py-3">
+                  <Skeleton className="h-4" style={{ width: `${55 - row * 8}%` }} />
+                  <Skeleton className="h-2 w-1/2" />
+                </div>
+              ))}
+            </Card>
+          ) : empty ? (
             <Empty icon={<Target size={18} />} title="Nothing to assess yet">
               Progress is measured per concept, from your quiz answers, card ratings and checks.
             </Empty>
           ) : (
-            <Card>
+            <Card className="animate-fade overflow-hidden">
               <ul className="divide-y divide-line">
                 {ordered.map((item) => {
                   const range = rangeWords(item);
                   return (
-                    <li key={item.concept.id} className="flex flex-col gap-1.5 px-4 py-3">
+                    <li key={item.concept.id} className="flex flex-col gap-1.5 px-4 py-3 transition-colors duration-150 hover:bg-hover">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="min-w-0 flex-1 text-base font-medium">{item.concept.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-base font-medium" title={item.concept.name}>{item.concept.name}</span>
                         <LevelBadge item={item} />
                         {item.concept.documentId && (
                           <Tooltip label="Open in source">
@@ -134,7 +150,7 @@ export default function Progress({ spaceId }: { spaceId: string }) {
                               type="button"
                               aria-label={`Open ${item.concept.name} in its source`}
                               onClick={() => app.showSource(item.concept.documentId!, item.concept.page ?? null)}
-                              className="flex size-7 shrink-0 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink"
+                              className="transition-ui press-sm flex size-9 shrink-0 items-center justify-center rounded-sm text-ink-3 hover:bg-selected hover:text-ink active:bg-selected md:size-7"
                             >
                               <BookOpen size={14} />
                             </button>
@@ -156,7 +172,7 @@ export default function Progress({ spaceId }: { spaceId: string }) {
                       {range ? (
                         <div className="flex items-center gap-3">
                           <RangeBar low={item.low} high={item.high} className="max-w-xs flex-1" />
-                          <span className="text-xs text-ink-2">Likely {range}</span>
+                          <span className="text-xs text-ink-2 tabular-nums">Likely {range}</span>
                         </div>
                       ) : (
                         <p className="text-sm text-ink-2">
@@ -195,16 +211,22 @@ export default function Progress({ spaceId }: { spaceId: string }) {
           <section>
             <SectionTitle>Last 4 weeks</SectionTitle>
             <Card className="p-4">
-              <div className="flex h-16 items-end gap-[3px]" role="img" aria-label="Answers and reviews per day over the last 28 days">
-                {days.map((day) => (
+              <div className="animate-fade flex h-16 items-end gap-[3px]" role="img" aria-label="Answers and reviews per day over the last 28 days">
+                {days.map((day, index) => (
                   <Tooltip
                     key={day.date}
                     side="top"
                     label={`${new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${day.count}`}
                   >
                     <span
-                      className={cn("flex-1 rounded-[2px]", day.count ? "bg-accent" : "bg-subtle")}
-                      style={{ height: day.count ? `${Math.max(12, (day.count / peak) * 100)}%` : 4 }}
+                      className={cn(
+                        "animate-grow-y transition-ui flex-1 rounded-[2px] hover:opacity-70",
+                        day.count ? "bg-accent" : "bg-subtle",
+                      )}
+                      style={{
+                        height: day.count ? `${Math.max(12, (day.count / peak) * 100)}%` : 4,
+                        animationDelay: `${index * 14}ms`,
+                      }}
                     />
                   </Tooltip>
                 ))}
@@ -216,7 +238,9 @@ export default function Progress({ spaceId }: { spaceId: string }) {
                   ["Notes", stats.notes],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <dd className="text-md font-semibold tabular-nums">{value}</dd>
+                    <dd className="text-md font-semibold tabular-nums">
+                      <CountUp value={Number(value)} />
+                    </dd>
                     <dt className="text-xs text-ink-3">{label} this week</dt>
                   </div>
                 ))}
@@ -229,9 +253,9 @@ export default function Progress({ spaceId }: { spaceId: string }) {
               {cards.length ? (
                 <>
                   <div className="flex h-2 overflow-hidden rounded-full bg-subtle">
-                    <span className="bg-line-strong" style={{ width: `${(stages.new / cards.length) * 100}%` }} />
-                    <span className="bg-selected" style={{ width: `${(stages.learning / cards.length) * 100}%` }} />
-                    <span className="bg-accent" style={{ width: `${(stages.review / cards.length) * 100}%` }} />
+                    <span className="bg-line-strong transition-[width] duration-500 ease-out" style={{ width: `${(stages.new / cards.length) * 100}%` }} />
+                    <span className="bg-selected transition-[width] duration-500 ease-out" style={{ width: `${(stages.learning / cards.length) * 100}%` }} />
+                    <span className="bg-accent transition-[width] duration-500 ease-out" style={{ width: `${(stages.review / cards.length) * 100}%` }} />
                   </div>
                   <ul className="mt-3 flex flex-col gap-1 text-sm">
                     {[
@@ -239,7 +263,7 @@ export default function Progress({ spaceId }: { spaceId: string }) {
                       ["bg-selected", "Learning (under a week apart)", stages.learning],
                       ["bg-accent", "Established", stages.review],
                     ].map(([color, label, value]) => (
-                      <li key={label} className="flex items-center gap-2">
+                      <li key={label} className="flex items-center gap-2 rounded-sm transition-colors duration-150 hover:bg-hover">
                         <span className={cn("size-2 rounded-full", color as string)} />
                         <span className="flex-1 text-ink-2">{label}</span>
                         <span className="tabular-nums">{value}</span>

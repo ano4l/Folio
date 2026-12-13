@@ -188,14 +188,14 @@ function SittingInner({
   const live = paper.questions[index];
 
   return (
-    <div className="space-y-4">
+    <div className="animate-fade space-y-4">
       <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3">
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Sitting</p>
           <h2 className="truncate text-md font-medium">{paper.title}</h2>
         </div>
         <div
-          className={cn("font-mono text-lg tabular-nums", low || out ? "text-amber" : "text-ink")}
+          className={cn("font-mono text-lg tabular-nums transition-colors duration-300", low || out ? "text-amber" : "text-ink")}
           aria-label={timed ? "Time remaining" : "Time spent"}
         >
           {timed ? (out ? `+${fmtClock(-remaining)}` : fmtClock(remaining)) : fmtClock(elapsed)}
@@ -223,7 +223,7 @@ function SittingInner({
 
       <div className="flex items-center gap-3">
         <Meter value={(done / count) * 100} className="max-w-xs flex-1" />
-        <span className="font-mono text-xs text-ink-3">
+        <span className="font-mono text-xs text-ink-3 tabular-nums">
           {done} of {count} answered
         </span>
       </div>
@@ -239,12 +239,12 @@ function SittingInner({
               aria-current={at === index}
               title={item.label}
               className={cn(
-                "h-8 min-w-8 rounded-sm border px-2 font-mono text-xs transition-colors",
+                "transition-ui press h-9 min-w-9 rounded-sm border px-2 font-mono text-xs tabular-nums",
                 at === index
-                  ? "border-transparent bg-accent text-on-accent"
+                  ? "border-transparent bg-accent text-on-accent shadow-xs"
                   : filled
-                    ? "border-transparent bg-selected text-ink"
-                    : "border-line-strong bg-surface text-ink-2 hover:bg-hover",
+                    ? "border-transparent bg-selected text-ink hover:bg-line"
+                    : "border-line-strong bg-surface text-ink-2 hover:border-ink-3/60 hover:bg-hover",
               )}
             >
               {item.id}
@@ -253,7 +253,7 @@ function SittingInner({
         })}
       </div>
 
-      <section className="rounded-md border border-line bg-surface p-4 sm:p-5">
+      <section key={live.id} className="animate-in rounded-md border border-line bg-surface p-4 shadow-xs sm:p-5">
         <div className="mb-2 flex flex-wrap items-center gap-3">
           <p className="eyebrow">{live.label}</p>
           {!markless.current.has(live.id) && live.marks !== null ? (
@@ -277,7 +277,7 @@ function SittingInner({
           {live.page !== null && (
             <button
               type="button"
-              className="ml-auto text-sm text-accent underline-offset-2 hover:underline"
+              className="transition-ui press ml-auto text-sm text-accent underline-offset-2 hover:underline"
               onClick={() => showSource(paper.documentId, live.page)}
             >
               Show in paper
@@ -286,7 +286,7 @@ function SittingInner({
           {live.page === null && (
             <button
               type="button"
-              className="ml-auto text-sm text-accent underline-offset-2 hover:underline"
+              className="transition-ui press ml-auto text-sm text-accent underline-offset-2 hover:underline"
               onClick={() => showSource(paper.documentId, null)}
             >
               Open the paper
@@ -311,7 +311,7 @@ function SittingInner({
         <Button onClick={() => setIndex((at) => Math.max(0, at - 1))} disabled={index === 0}>
           <ArrowLeft size={14} /> Previous
         </Button>
-        <span className="font-mono text-xs text-ink-3">
+        <span className="font-mono text-xs text-ink-3 tabular-nums">
           {index + 1} / {count}
         </span>
         <Button onClick={() => setIndex((at) => Math.min(count - 1, at + 1))} disabled={index >= count - 1}>

@@ -38,15 +38,18 @@ import {
   MenuSeparator,
   Meter,
   SectionTitle,
-  Spinner,
+  Skeleton,
+  SlideTabs,
   cn,
 } from "../ui";
 import { DocBrowser, DocRow } from "./docs";
 import { dueLabel } from "./Today";
 
 const Loading = () => (
-  <div className="flex h-40 items-center justify-center">
-    <Spinner />
+  <div role="status" aria-label="Loading" className="animate-fade flex flex-col gap-3">
+    <Skeleton className="h-8 w-48" />
+    <Skeleton className="h-24 w-full rounded-md" />
+    <Skeleton className="h-24 w-full rounded-md" />
   </div>
 );
 const Practice = dynamic(() => import("./Practice"), { ssr: false, loading: Loading });
@@ -82,11 +85,11 @@ export default function SpaceView() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-10 sm:px-8">
-      <header className="flex flex-wrap items-start gap-3">
+      <header className="animate-in flex flex-wrap items-start gap-3">
         {/* On a phone the title takes the full row and the actions wrap below it. */}
         <div className="min-w-0 flex-1 basis-full sm:basis-0">
           <h1 className="flex items-center gap-2.5 font-display text-xl leading-tight">
-            <span className="size-3 shrink-0 rounded-full" style={{ background: spaceColor(space, index) }} />
+            <span className="size-3 shrink-0 rounded-full transition-colors duration-300" style={{ background: spaceColor(space, index) }} />
             <span className="truncate">{space.name}</span>
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-base text-ink-2">
@@ -97,7 +100,7 @@ export default function SpaceView() {
               type="button"
               onClick={() => app.setDialog({ type: "exam", space })}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 text-sm",
+                "transition-ui press inline-flex items-center gap-1 rounded-full px-2 text-sm",
                 examIn !== null && examIn >= 0 ? "bg-amber-soft font-medium text-amber" : "text-ink-3 hover:text-ink",
               )}
             >
@@ -157,24 +160,22 @@ export default function SpaceView() {
         </div>
       </header>
 
-      <nav aria-label="Course sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
-        {TABS.map((item) => (
-          <Link
-            key={item}
-            href={item === "overview" ? base : `${base}/${item}`}
-            aria-current={tab === item ? "page" : undefined}
-            className={cn(
-              "flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-base capitalize transition-colors",
-              tab === item ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
-            )}
-          >
-            {item}
-            {item === "practice" && due > 0 && (
+      <SlideTabs<Tab>
+        label="Course sections"
+        className="mt-4 mb-5"
+        active={tab}
+        items={TABS.map((item) => ({
+          key: item,
+          href: item === "overview" ? base : `${base}/${item}`,
+          label: <span className="capitalize">{item}</span>,
+          badge:
+            item === "practice" && due > 0 ? (
               <span className="rounded-full bg-accent-soft px-1.5 text-xs font-medium text-accent tabular-nums">{due}</span>
-            )}
-          </Link>
-        ))}
-      </nav>
+            ) : undefined,
+        }))}
+      />
+
+      <div key={tab} className="animate-in">
 
       {tab === "overview" && <Overview spaceId={space.id} newNote={newNote} />}
       {tab === "library" && (
@@ -226,6 +227,7 @@ export default function SpaceView() {
       {tab === "papers" && <Papers spaceId={space.id} />}
       {tab === "progress" && <Progress spaceId={space.id} />}
       {tab === "class" && <Course spaceId={space.id} />}
+      </div>
     </div>
   );
 }
@@ -281,12 +283,12 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="stagger flex min-w-0 flex-col gap-6">
         <section>
           <SectionTitle>Next up</SectionTitle>
           <Card>
             <ul className="divide-y divide-line">
-              <li className="flex items-center gap-3 px-3 py-2.5">
+              <li className="flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
                 <span className="flex size-7 items-center justify-center rounded-sm bg-accent-soft text-accent">
                   <Layers3 size={15} />
                 </span>
@@ -305,7 +307,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
                 </Button>
               </li>
               {weakest && (
-                <li className="flex items-center gap-3 px-3 py-2.5">
+                <li className="flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
                   <span className="flex size-7 items-center justify-center rounded-sm bg-subtle text-ink-2">
                     <Target size={15} />
                   </span>
@@ -319,7 +321,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
                 </li>
               )}
               {tasks.slice(0, 3).map((task) => (
-                <li key={task.id} className="flex items-center gap-3 px-3 py-2.5">
+                <li key={task.id} className="flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
                   <span
                     className={cn(
                       "flex size-7 items-center justify-center rounded-sm",
@@ -346,7 +348,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
         <section>
           <SectionTitle
             action={
-              <Link href={`${base}/library`} className="text-sm text-ink-2 hover:text-ink">
+              <Link href={`${base}/library`} className="text-sm text-ink-2 transition-colors duration-150 hover:text-ink">
                 All sources
               </Link>
             }
@@ -363,7 +365,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
             <button
               type="button"
               onClick={() => app.setDialog({ type: "upload", spaceId })}
-              className="w-full rounded-md border border-dashed border-line-strong px-4 py-5 text-left text-sm text-ink-2 hover:border-accent"
+              className="transition-ui press w-full rounded-md border border-dashed border-line-strong px-4 py-5 text-left text-sm text-ink-2 hover:border-accent hover:bg-hover"
             >
               <span className="font-medium text-ink">Add a source</span> to search it, quote it and practise from it.
             </button>
@@ -371,7 +373,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
         </section>
       </div>
 
-      <aside className="flex flex-col gap-6">
+      <aside className="stagger flex flex-col gap-6">
         <section>
           <SectionTitle
             action={
@@ -385,14 +387,14 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
           {recentNotes.length ? (
             <Card className="divide-y divide-line">
               {recentNotes.map((note) => (
-                <div key={note.id} className="group flex items-start gap-1 px-3 py-2.5">
+                <div key={note.id} className="group flex items-start gap-1 px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
                   <Link href={`${base}/notes/${note.id}`} className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium group-hover:text-accent">{note.title || "Untitled"}</p>
+                    <p className="truncate text-base font-medium transition-colors duration-150 group-hover:text-accent">{note.title || "Untitled"}</p>
                     <p className="clamp-2 text-sm text-ink-2">{preview(note.text) || "Empty note"}</p>
                   </Link>
                   <IconButton
                     label="Open beside"
-                    className="opacity-0 group-hover:opacity-100"
+                    className="opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
                     onClick={() => app.setPeek({ kind: "note", id: note.id })}
                   >
                     <PanelRight size={14} />
@@ -409,7 +411,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
         <section>
           <SectionTitle
             action={
-              <Link href={`${base}/progress`} className="text-sm text-ink-2 hover:text-ink">
+              <Link href={`${base}/progress`} className="text-sm text-ink-2 transition-colors duration-150 hover:text-ink">
                 Progress
               </Link>
             }
@@ -419,7 +421,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
           {mastery.length ? (
             <Card className="divide-y divide-line">
               {mastery.slice(0, 6).map((item) => (
-                <div key={item.concept.id} className="flex items-baseline gap-2 px-3 py-2.5">
+                <div key={item.concept.id} className="flex items-baseline gap-2 px-3 py-2.5 transition-colors duration-150 hover:bg-hover">
                   <span className="min-w-0 flex-1 truncate text-base">{item.concept.name}</span>
                   <span
                     className={cn(
@@ -503,11 +505,11 @@ function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
         </Button>
       </div>
       {shown.length ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+        <div className="animate-fade grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
           {shown.map((note) => (
             <article
               key={note.id}
-              className="group relative flex h-40 flex-col rounded-md border border-line bg-surface p-3.5 transition-colors hover:border-line-strong"
+              className="group lift relative flex h-40 flex-col rounded-md border border-line bg-surface p-3.5"
             >
               <Link href={`/s/${spaceId}/notes/${note.id}`} className="flex min-h-0 flex-1 flex-col">
                 <h3 className="truncate text-base font-semibold">{note.title || "Untitled"}</h3>
@@ -519,7 +521,7 @@ function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
               </Link>
               <IconButton
                 label="Open beside"
-                className="absolute top-2 right-2 border border-line bg-surface opacity-0 group-hover:opacity-100"
+                className="absolute top-2 right-2 border border-line bg-surface opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100"
                 onClick={() => app.setPeek({ kind: "note", id: note.id })}
               >
                 <PanelRight size={14} />
