@@ -77,7 +77,8 @@ export default function SpaceView() {
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-10 sm:px-8">
       <header className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
+        {/* On a phone the title takes the full row and the actions wrap below it. */}
+        <div className="min-w-0 flex-1 basis-full sm:basis-0">
           <h1 className="flex items-center gap-2.5 font-display text-xl leading-tight">
             <span className="size-3 shrink-0 rounded-full" style={{ background: spaceColor(space, index) }} />
             <span className="truncate">{space.name}</span>
@@ -147,7 +148,7 @@ export default function SpaceView() {
         </div>
       </header>
 
-      <nav aria-label="Space sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
+      <nav aria-label="Space sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
         {TABS.map((item) => (
           <Link
             key={item}

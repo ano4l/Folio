@@ -294,25 +294,6 @@
   }
 
   /* Block editor, themed with Folio tokens. */
-  .bn-container[data-color-scheme] {
-    --bn-colors-editor-text: var(--ink);
-    --bn-colors-editor-background: transparent;
-    --bn-colors-menu-text: var(--ink);
-    --bn-colors-menu-background: var(--surface);
-    --bn-colors-tooltip-text: var(--surface);
-    --bn-colors-tooltip-background: var(--ink);
-    --bn-colors-hovered-text: var(--ink);
-    --bn-colors-hovered-background: var(--subtle);
-    --bn-colors-selected-text: var(--on-accent);
-    --bn-colors-selected-background: var(--accent);
-    --bn-colors-disabled-text: var(--ink-3);
-    --bn-colors-disabled-background: var(--subtle);
-    --bn-colors-shadow: transparent;
-    --bn-colors-border: var(--line);
-    --bn-colors-side-menu: var(--ink-3);
-    --bn-font-family: var(--font-sans);
-    --bn-border-radius: 6px;
-  }
   .bn-container .bn-editor {
     padding-inline: 0;
     font-size: 15px;
@@ -381,4 +362,26 @@
 }
 @utility animate-spin-slow {
   animation: folio-spin 0.9s linear infinite;
+}
+
+/* Unlayered and more specific than the editor's own light and dark themes,
+   which are unlayered too and would otherwise win over anything in a layer. */
+.bn-container.bn-mantine[data-color-scheme] {
+  --bn-colors-editor-text: var(--ink);
+  --bn-colors-editor-background: transparent;
+  --bn-colors-menu-text: var(--ink);
+  --bn-colors-menu-background: var(--surface);
+  --bn-colors-tooltip-text: var(--surface);
+  --bn-colors-tooltip-background: var(--ink);
+  --bn-colors-hovered-text: var(--ink);
+  --bn-colors-hovered-background: var(--subtle);
+  --bn-colors-selected-text: var(--on-accent);
+  --bn-colors-selected-background: var(--accent);
+  --bn-colors-disabled-text: var(--ink-3);
+  --bn-colors-disabled-background: var(--subtle);
+  --bn-colors-shadow: transparent;
+  --bn-colors-border: var(--line);
+  --bn-colors-side-menu: var(--ink-3);
+  --bn-font-family: var(--font-sans);
+  --bn-border-radius: 6px;
 }

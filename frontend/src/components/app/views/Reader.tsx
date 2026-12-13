@@ -133,7 +133,10 @@ export default function Reader({
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+    // The scroll area only exists once the document is known, which on a direct
+    // visit or reload is after the first render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!doc]);
 
   const goToPage = useCallback((page: number | null, smooth = true) => {
     if (!page) return;
