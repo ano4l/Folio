@@ -6,6 +6,7 @@ import { Dialog as RDialog } from "radix-ui";
 import {
   CornerDownLeft,
   CalendarDays,
+  Camera,
   FileText,
   Inbox,
   Library,
@@ -62,6 +63,7 @@ export default function Palette() {
         },
       },
       { id: "upload", group: "Actions", label: "Upload documents", icon: <Upload size={15} />, run: () => app.setDialog({ type: "upload", spaceId: pathname.match(/^\/s\/([^/]+)/)?.[1] }) },
+      { id: "board", group: "Actions", label: "Add board photos", detail: "Photograph the board, get a note", icon: <Camera size={15} />, run: () => app.setDialog({ type: "board", spaceId: currentSpace }) },
       { id: "new-space", group: "Actions", label: "New course", icon: <Plus size={15} />, run: () => app.setDialog({ type: "space" }) },
       { id: "new-task", group: "Actions", label: "New task", icon: <CalendarDays size={15} />, run: () => app.setDialog({ type: "task" }) },
       { id: "tutor", group: "Actions", label: app.tutorOpen ? "Close the tutor" : "Ask the tutor", icon: <Sparkles size={15} />, run: () => app.setTutorOpen(!app.tutorOpen) },

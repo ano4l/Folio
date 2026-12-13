@@ -54,6 +54,7 @@ const _noteOwned = [
   'sourcePage',
   'createdAt',
   'updatedAt',
+  'origin',
 ];
 const _cardOwned = [
   'id',
@@ -149,6 +150,7 @@ Map<String, SyncItem> snapshotEntities(SyncSnapshot s) {
       'sourcePage': x.sourcePage,
       'createdAt': x.createdAt,
       'updatedAt': x.updatedAt,
+      'origin': x.origin,
     });
     // The web editor keeps block content beside the plain text. Once the text
     // is edited here the blocks are out of date, so they are dropped and the
@@ -301,6 +303,7 @@ SyncSnapshot applyRemoteItems(
                 sourcePage: (data['sourcePage'] as num?)?.toInt(),
                 createdAt: '${data['createdAt'] ?? ''}',
                 updatedAt: '${data['updatedAt'] ?? ''}',
+                origin: data['origin'] == 'board' ? 'board' : '',
               ),
         );
       case 'card':

@@ -7,6 +7,7 @@ import '../models/application.dart';
 import '../models/document_upload.dart';
 import '../models/study.dart';
 import 'api_service.dart';
+import 'board_notes.dart';
 import 'workspace_store.dart';
 import 'document_deadlines.dart';
 import 'learning.dart';
@@ -260,7 +261,6 @@ class AppState extends ChangeNotifier {
     if (generation == _session) notifyListeners();
   }
 
-
   // ---- Sync with the web app ---------------------------------------------
 
   /// Turned on by the app at start-up. Tests leave it off so no test reaches
@@ -368,6 +368,7 @@ class AppState extends ChangeNotifier {
     _chatByDocument.clear();
     documents = [];
     documentUploads = const [];
+    _boardRetries.clear();
     _automaticProcessingAttempted.clear();
     deletedDocs = [];
     deadlines = [];
@@ -650,6 +651,11 @@ class AppState extends ChangeNotifier {
     final upload = documentUploads.where((u) => u.id == id).firstOrNull;
     if (upload == null || upload.isRunning) return;
     dismissDocumentUpload(id);
+    final board = _boardRetries.remove(id);
+    if (board != null) {
+      unawaited(_draftFromPhotos(board.sources, board.spaceId));
+      return;
+    }
     if (upload.documentId != null) {
       startDocumentProcessing(upload.documentId!, upload.title);
       return;
@@ -660,6 +666,188 @@ class AppState extends ChangeNotifier {
       category: upload.category,
       studySpaceId: upload.studySpaceId,
     );
+  }
+
+  /// Photos of a lecture board that were saved but not read, by the id of the
+  /// upload entry that reports them, so "Try again" picks up where it stopped.
+  final Map<
+    int,
+    ({List<({String? path, String? documentId})> sources, String spaceId})
+  >
+  _boardRetries = {};
+
+  /// Saves photos of a lecture board to a course and drafts one note from
+  /// what is written on them. Runs in the background and reports through
+  /// [documentUploads]; completes with the note, or null when none was made.
+  Future<StudyNote?> addBoardPhotos(List<String> paths, String spaceId) =>
+      _draftFromPhotos([
+        for (final path in paths.take(maxBoardPhotos))
+          (path: path, documentId: null),
+      ], spaceId);
+
+  Future<StudyNote?> _draftFromPhotos(
+    List<({String? path, String? documentId})> sources,
+    String spaceId,
+  ) async {
+    final generation = _session;
+    final owner = user?.id;
+    final space = studySpaces.where((s) => s.id == spaceId).firstOrNull;
+    if (_disposed || owner == null || space == null || sources.isEmpty) {
+      return null;
+    }
+    bool current() => !_disposed && generation == _session && owner == user?.id;
+    final count = sources.length, now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final day = '${now.day} ${months[now.month - 1]}';
+    final stamp = '$day, ${two(now.hour)}:${two(now.minute)}';
+    final dateLabel = '$day ${now.year}';
+    final upload = DocumentUpload(
+      id: ++_nextUploadId,
+      filePath: '',
+      title: count == 1 ? 'Board photo' : '$count board photos',
+      category: boardPhotoCategory,
+      studySpaceId: spaceId,
+      stage: 'Saving…',
+    );
+    documentUploads = [...documentUploads, upload];
+    notifyListeners();
+    void update(String stage, UploadStatus status) {
+      if (!current()) return;
+      documentUploads =
+          documentUploads
+              .map((u) => u.id == upload.id ? u.update(stage, status) : u)
+              .toList();
+      notifyListeners();
+    }
+
+    final parts = <BoardPart>[];
+    final unread = <({String? path, String? documentId})>[];
+    var saved = 0, unreadable = 0, assistantDown = false, problem = '';
+    for (var index = 0; index < count; index++) {
+      final source = sources[index];
+      final which = count > 1 ? ' ${index + 1} of $count' : '';
+      var documentId = source.documentId;
+      if (documentId == null) {
+        update('Saving photo$which…', UploadStatus.running);
+        try {
+          documentId = await api.storeDocument(
+            filePath: source.path!,
+            title: photoTitle(stamp, index, count),
+            category: boardPhotoCategory,
+          );
+        } catch (error) {
+          problem =
+              error is ApiException
+                  ? error.message
+                  : 'A photo could not be saved. Check your connection.';
+          unread.add(source);
+          continue;
+        }
+        if (!current()) return null;
+        // The note flow reads this photo itself; the automatic summary must
+        // not start a second reading of it.
+        _automaticProcessingAttempted.add(documentId);
+        final at = studySpaces.indexWhere((s) => s.id == spaceId);
+        if (at >= 0) {
+          studySpaces[at] = studySpaces[at].copyWith(
+            documentIds: {...studySpaces[at].documentIds, documentId}.toList(),
+          );
+          unawaited(persistWorkspace());
+          notifyListeners();
+        }
+      }
+      saved++;
+      if (assistantDown) {
+        unread.add((path: null, documentId: documentId));
+        continue;
+      }
+      update('Reading photo$which…', UploadStatus.running);
+      try {
+        final reading = await api.readBoardPhoto(
+          documentId,
+          courseName: space.name,
+          retitle: true,
+        );
+        if (!current()) return null;
+        parts.add(
+          BoardPart(
+            documentId: documentId,
+            documentTitle:
+                reading.documentTitle.isEmpty
+                    ? photoTitle(stamp, index, count)
+                    : reading.documentTitle,
+            title: reading.title,
+            note: reading.note,
+            unclear: reading.unclear,
+          ),
+        );
+      } catch (error) {
+        if (!current()) return null;
+        if (error is ApiException && error.code == 'NOT_READABLE') {
+          unreadable++;
+        } else {
+          problem =
+              error is ApiException
+                  ? error.message
+                  : 'The note could not be written. Try again.';
+          // The rest are still saved; asking again for each would only wait.
+          assistantDown =
+              error is! ApiException ||
+              error.statusCode == 0 ||
+              error.statusCode == 429 ||
+              error.statusCode >= 500;
+          unread.add((path: null, documentId: documentId));
+        }
+      }
+    }
+    if (!current()) return null;
+    await refreshDocuments();
+    if (!current()) return null;
+    if (parts.isEmpty) {
+      if (unread.isNotEmpty) {
+        _boardRetries[upload.id] = (sources: unread, spaceId: spaceId);
+      }
+      update(
+        saved == 0
+            ? (problem.isEmpty ? 'The photos could not be added.' : problem)
+            : unreadable == saved
+            ? 'Saved in ${space.name}, but Folio could not read any writing. A sharper, closer photo usually works.'
+            : 'Saved in ${space.name}, but the note could not be written just now.',
+        saved == 0 || unread.isNotEmpty
+            ? UploadStatus.failed
+            : UploadStatus.ready,
+      );
+      return null;
+    }
+    final draft = boardNote(parts, dateLabel);
+    final note = StudyNote(
+      id: now.microsecondsSinceEpoch.toString(),
+      spaceId: spaceId,
+      title: draft.title,
+      body: draft.text,
+      documentId: parts.first.documentId,
+      documentTitle: parts.first.documentTitle,
+      createdAt: now.toIso8601String(),
+      origin: 'board',
+    );
+    studyNotes.insert(0, note);
+    _addAuditLog(
+      'Board note drafted',
+      "Drafted '${note.title}' from ${count == 1 ? 'a board photo' : '$count board photos'} in ${space.name}.",
+      'Study',
+    );
+    notifyListeners();
+    update(
+      parts.length == saved
+          ? 'Note drafted in ${space.name}. Check it against the photo.'
+          : 'Note drafted in ${space.name} from ${parts.length} of $saved photos. The rest are saved in the course.',
+      UploadStatus.ready,
+    );
+    return note;
   }
 
   Future<String> uploadDocument(
@@ -1467,8 +1655,6 @@ class AppState extends ChangeNotifier {
     unawaited(persistWorkspace());
     notifyListeners();
   }
-
-
 
   // ---- Applications ------------------------------------------------------
 

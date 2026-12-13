@@ -93,13 +93,13 @@ export async function recoverProcessing(
   }
   return "Awaiting processing";
 }
-export async function uploadDocument(
+/** Puts a file in secure storage and returns its document id, without reading it. */
+export async function storeDocument(
   file: File,
   title: string,
   category: string,
   signal: AbortSignal,
   onStage: (stage: string) => void,
-  onStored: (id: string) => void,
 ) {
   if (file.size > 20 * 1024 * 1024)
     throw new Error("Choose a file up to 20 MB.");
@@ -139,7 +139,60 @@ export async function uploadDocument(
   if (error) throw new Error(error.message);
   await api("documents/complete", { documentId: upload.documentId }, signal);
   signal.throwIfAborted();
-  onStored(upload.documentId);
-  await recoverProcessing(upload.documentId, signal, onStage);
   return upload.documentId;
+}
+export async function uploadDocument(
+  file: File,
+  title: string,
+  category: string,
+  signal: AbortSignal,
+  onStage: (stage: string) => void,
+  onStored: (id: string) => void,
+) {
+  const documentId = await storeDocument(file, title, category, signal, onStage);
+  onStored(documentId);
+  await recoverProcessing(documentId, signal, onStage);
+  return documentId;
+}
+
+export type BoardReading =
+  | { ok: true; title: string; note: string; unclear: number; documentTitle: string }
+  | { ok: false; reason: "unreadable" | "unavailable" | "failed"; message: string };
+
+/**
+ * Asks for a stored photo to be read into a note. The status code matters
+ * here, which `api()` drops: a photo with nothing legible in it is not the
+ * same as the assistant being busy.
+ */
+export async function readBoardPhoto(
+  documentId: string,
+  options: { courseName?: string; retitle?: boolean },
+  signal: AbortSignal,
+): Promise<BoardReading> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/v1/ai/task`, {
+      method: "POST",
+      credentials: "include",
+      signal,
+      headers: { "Content-Type": "application/json", "X-Requested-With": "FolioWeb" },
+      body: JSON.stringify({ task: "board", documentId, courseName: options.courseName?.slice(0, 160), retitle: options.retitle === true }),
+    });
+  } catch (problem) {
+    if (signal.aborted) throw problem;
+    return { ok: false, reason: "unavailable", message: "You're offline, or Folio can't be reached." };
+  }
+  const body = await response.json().catch(() => ({}));
+  if (response.ok && typeof body.note === "string" && body.note.trim())
+    return {
+      ok: true,
+      title: typeof body.title === "string" ? body.title : "",
+      note: body.note,
+      unclear: Number.isFinite(body.unclear) ? Number(body.unclear) : 0,
+      documentTitle: typeof body.documentTitle === "string" ? body.documentTitle : "",
+    };
+  const message = typeof body.message === "string" && body.message ? body.message : `Request failed (${response.status})`;
+  if (body.code === "NOT_READABLE") return { ok: false, reason: "unreadable", message };
+  if (response.status === 503 || response.status === 429 || response.status >= 500) return { ok: false, reason: "unavailable", message };
+  return { ok: false, reason: "failed", message };
 }

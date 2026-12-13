@@ -577,6 +577,7 @@ export function SyncLine() {
 
 function TopBar() {
   const app = useApp();
+  const router = useRouter();
   const pathname = usePathname();
   const running = app.jobs.filter((job) => job.state === "running");
   const spaceId = pathname.match(/^\/s\/([^/]+)/)?.[1];
@@ -665,6 +666,10 @@ function TopBar() {
                 {job.state === "running" ? (
                   <Button size="sm" variant="ghost" onClick={() => app.cancelJob(job.id)}>
                     Stop
+                  </Button>
+                ) : job.href ? (
+                  <Button size="sm" variant="ghost" onClick={() => router.push(job.href!)}>
+                    Open
                   </Button>
                 ) : job.documentId ? (
                   <Button size="sm" variant="ghost" onClick={() => app.openDoc(job.documentId!)}>

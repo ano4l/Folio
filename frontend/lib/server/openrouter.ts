@@ -10,6 +10,11 @@ export type GenerateOptions = {
   responseJsonSchema?: Record<string, unknown>;
   jsonResponse?: boolean;
   reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high";
+  /**
+   * Pictures the model must look at, as https or data URLs. A request with
+   * images goes only to models that accept them.
+   */
+  images?: Array<{ url: string }>;
   signal?: AbortSignal;
   /** Longest one model may take before the next one is tried. */
   attemptTimeoutMs?: number;
@@ -73,6 +78,16 @@ const groqFallbackModels = () =>
 const openRouterFastModel = () =>
   (process.env.OPENROUTER_FAST_MODEL ?? "cohere/north-mini-code:free").trim();
 
+const modelList = (value: string) => value.split(",").map(model => model.trim()).filter(Boolean);
+
+/**
+ * Models that accept pictures. Text models reject an image outright, so a
+ * request with images uses these lists and nothing else. Groq serves its
+ * vision model as a preview that may be replaced; both lists are settings.
+ */
+const groqVisionModels = () => modelList(process.env.GROQ_VISION_MODELS ?? "qwen/qwen3.8-27b");
+const openRouterVisionModels = () => modelList(process.env.OPENROUTER_VISION_MODELS ?? "openrouter/free");
+
 // These follow a JSON schema given in the prompt but reject response_format.
 const PROMPT_ONLY_JSON = new Set(["cohere/north-mini-code:free"]);
 
@@ -83,7 +98,7 @@ const isOpenRouterId = (model: string) =>
  * Every model that may serve a request, in order. Per-request models in the
  * codebase are OpenRouter identifiers; Groq ignores those and uses its own.
  */
-function candidates(requested: string | undefined): Candidate[] {
+function candidates(requested: string | undefined, vision = false): Candidate[] {
   const trimmed = requested?.trim();
   const list: Candidate[] = [];
   const add = (provider: AiProvider, apiKey: string, model: string) => {
@@ -91,6 +106,12 @@ function candidates(requested: string | undefined): Candidate[] {
       list.push({ provider, apiKey, model });
   };
   const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (vision) {
+    const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+    if (groqKey) groqVisionModels().forEach(model => add("groq", groqKey, model));
+    if (openRouterKey) openRouterVisionModels().forEach(model => add("openrouter", openRouterKey, model));
+    return list;
+  }
   if (groqKey) {
     if (trimmed && !isOpenRouterId(trimmed)) add("groq", groqKey, trimmed);
     add("groq", groqKey, groqModel());
@@ -136,17 +157,25 @@ function buildRequest(
   stream: boolean,
   relaxed = false,
 ): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
-  const messages = [
-    {
-      role: "system",
-      content:
-        options.systemInstruction +
-        (options.responseJsonSchema
-          ? ` Return JSON only, matching this schema: ${JSON.stringify(options.responseJsonSchema)}`
-          : ""),
-    },
-    { role: "user", content: options.prompt },
-  ];
+  const instruction =
+    options.systemInstruction +
+    (options.responseJsonSchema
+      ? ` Return JSON only, matching this schema: ${JSON.stringify(options.responseJsonSchema)}`
+      : "");
+  // Vision models are not all dependable with a system message beside an
+  // image, so the instructions travel in the same user message as the pictures.
+  const messages = options.images?.length
+    ? [{
+        role: "user",
+        content: [
+          { type: "text", text: `${instruction}\n\n${options.prompt}` },
+          ...options.images.map(image => ({ type: "image_url", image_url: { url: image.url } })),
+        ],
+      }]
+    : [
+        { role: "system", content: instruction },
+        { role: "user", content: options.prompt },
+      ];
   const jsonMode = options.responseJsonSchema && options.jsonResponse !== false && !relaxed && !PROMPT_ONLY_JSON.has(model);
   if (provider === "groq") {
     // Groq is OpenAI-compatible; it has no provider routing block.
@@ -160,6 +189,9 @@ function buildRequest(
         max_tokens: options.maxOutputTokens,
         // Reasoning models would otherwise spend the answer budget thinking.
         ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+        // Qwen thinks aloud inside the reply unless told not to, which JSON
+        // mode rejects.
+        ...(model.startsWith("qwen/") ? { reasoning_effort: "none", reasoning_format: "hidden" } : {}),
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages,
       },
@@ -209,7 +241,7 @@ async function runChain<T>(
   run: (candidate: Candidate, overall: AbortSignal, timeoutMs: number) => Promise<T>,
   defaultTimeouts: Record<AiProvider, number> = { groq: 20_000, openrouter: 40_000 },
 ): Promise<T> {
-  const list = candidates(options.model);
+  const list = candidates(options.model, Boolean(options.images?.length));
   if (!list.length) throw new Error("OpenRouter is not configured yet");
   const overall = options.signal || AbortSignal.timeout(45_000);
   const rejectedKeys = new Set<AiProvider>();

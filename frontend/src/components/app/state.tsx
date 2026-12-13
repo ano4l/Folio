@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { api, listDocuments, recoverProcessing, uploadDocument } from "../workspace/api";
+import { api, listDocuments, readBoardPhoto, recoverProcessing, storeDocument, uploadDocument } from "../workspace/api";
+import { BOARD_CATEGORY, MAX_BOARD_PHOTOS, boardNote, photoTitle, shrinkPhoto, type BoardPart } from "../workspace/board";
 import {
   newId,
   type Activity,
@@ -35,6 +36,8 @@ export type Job = {
   documentId?: string;
   state: "running" | "done" | "error" | "cancelled";
   spaceId?: string;
+  /** Where the finished job leads when it made something other than a document. */
+  href?: string;
 };
 export type ToastItem = {
   id: string;
@@ -57,6 +60,7 @@ export type Seed = {
 };
 export type DialogState =
   | { type: "upload"; spaceId?: string; files?: File[] }
+  | { type: "board"; spaceId?: string; files?: File[] }
   | { type: "tools" }
   | { type: "space"; space?: Space }
   | { type: "task"; task?: Task; documentId?: string; spaceId?: string; exam?: boolean }
@@ -81,6 +85,10 @@ type App = {
   refresh: () => Promise<void>;
   jobs: Job[];
   upload: (files: File[], options?: { spaceId?: string; title?: string; category?: string }) => void;
+  /** Saves photos of a lecture board to a course and drafts one note from them. */
+  addBoardPhotos: (files: File[], spaceId: string) => void;
+  /** Drafts a note from a photo that is already in the library. */
+  noteFromPhoto: (doc: VaultDocument) => void;
   cancelJob: (id: string) => void;
   retryProcessing: (doc: VaultDocument) => Promise<void>;
   toast: (text: string, action?: ToastItem["action"]) => void;
@@ -164,7 +172,10 @@ export function AppProvider({
     loadVersion = useRef(0),
     documentsRef = useRef(documents),
     dataRef = useRef(data),
-    noteEditor = useRef<NoteEditorHandle | null>(null);
+    noteEditor = useRef<NoteEditorHandle | null>(null),
+    // Defined further down; the board photo flow above them calls the latest.
+    createNoteRef = useRef<App["createNote"]>(() => ""),
+    createSpaceRef = useRef<App["createSpace"]>(() => "");
   documentsRef.current = documents;
   dataRef.current = data;
 
@@ -414,6 +425,166 @@ export function AppProvider({
     [startUpload, toast],
   );
 
+  // Board photos: each one is shrunk, stored in the course and read; what
+  // could be read becomes one note. A photo that could not be read stays in
+  // the course as a source, so nothing taken in a lecture is lost.
+  const draftFromPhotos = useCallback(
+    async (sources: Array<File | VaultDocument>, spaceId: string) => {
+      const id = newId(),
+        controller = new AbortController(),
+        signal = controller.signal,
+        count = sources.length,
+        now = new Date();
+      controllers.current.set(id, controller);
+      const stamp = now.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        dateLabel = now.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+      const space = dataRef.current.spaces.find((item) => item.id === spaceId);
+      setJobs((previous) =>
+        [
+          {
+            id,
+            title: count === 1 ? (sources[0] instanceof File ? "Board photo" : sources[0].title) : `${count} board photos`,
+            stage: "Preparing",
+            state: "running" as const,
+            spaceId,
+          },
+          ...previous,
+        ].slice(0, 12),
+      );
+      const parts: BoardPart[] = [];
+      let saved = 0,
+        unreadable = 0,
+        assistantDown = false,
+        problem = "",
+        firstId: string | undefined;
+      try {
+        for (let index = 0; index < count; index++) {
+          const source = sources[index],
+            which = count > 1 ? ` ${index + 1} of ${count}` : "";
+          let documentId: string;
+          if (source instanceof File) {
+            changeJob(id, { stage: `Saving photo${which}` });
+            try {
+              const photo = await shrinkPhoto(source);
+              signal.throwIfAborted();
+              documentId = await storeDocument(photo, photoTitle(stamp, index, count), BOARD_CATEGORY, signal, () => undefined);
+            } catch (failure) {
+              if (signal.aborted) throw failure;
+              problem = failure instanceof Error ? failure.message : "A photo couldn't be saved.";
+              continue;
+            }
+            fileToSpace(documentId, spaceId);
+          } else documentId = source.id;
+          saved++;
+          firstId ??= documentId;
+          changeJob(id, { documentId: firstId });
+          if (assistantDown) continue;
+          changeJob(id, { stage: `Reading photo${which}` });
+          const reading = await readBoardPhoto(
+            documentId,
+            { courseName: space?.name, retitle: source instanceof File },
+            signal,
+          );
+          if (reading.ok)
+            parts.push({
+              documentId,
+              documentTitle: reading.documentTitle || (source instanceof File ? photoTitle(stamp, index, count) : source.title),
+              title: reading.title,
+              note: reading.note,
+              unclear: reading.unclear,
+            });
+          else if (reading.reason === "unreadable") unreadable++;
+          else {
+            problem = reading.message;
+            // The rest are still saved; asking again for each would only wait.
+            assistantDown = reading.reason === "unavailable";
+          }
+        }
+      } catch (failure) {
+        if (!signal.aborted) problem = failure instanceof Error ? failure.message : "Something went wrong.";
+      } finally {
+        controllers.current.delete(id);
+      }
+      if (lifetime.current.signal.aborted) return;
+      void refresh();
+      const uploaded = sources[0] instanceof File;
+      if (parts.length) {
+        const draft = boardNote(parts, dateLabel);
+        const noteId = createNoteRef.current(spaceId, {
+          title: draft.title,
+          text: draft.text,
+          documentId: parts[0].documentId,
+          documentTitle: parts[0].documentTitle,
+          origin: "board",
+        });
+        const href = `/s/${spaceId}/notes/${noteId}`;
+        changeJob(id, {
+          stage: parts.length === saved ? "Note drafted" : `Note drafted from ${parts.length} of ${saved} photos`,
+          state: "done",
+          href,
+        });
+        log("Board note drafted", "AI Queries", parts[0].documentTitle);
+        toast(
+          parts.length === saved
+            ? "Your board note is drafted. Check it against the photo."
+            : `A note is drafted from ${parts.length} of ${saved} photos. The rest are saved in the course.`,
+          { label: "Open note", run: () => router.push(href) },
+        );
+        return;
+      }
+      const cancelled = signal.aborted;
+      const where = space ? ` in ${space.name}` : "";
+      const outcome = !saved
+        ? cancelled
+          ? "Cancelled"
+          : problem || "The photos couldn't be added."
+        : cancelled
+          ? uploaded ? "Stopped. Photos already saved stay in the course" : "Stopped"
+          : unreadable === saved
+            ? "No writing could be read in " + (saved === 1 ? "this photo" : "these photos")
+            : uploaded ? "Saved, but the note wasn't written" : "The note wasn't written";
+      changeJob(id, { stage: outcome, state: cancelled ? "cancelled" : "error" });
+      if (cancelled) return;
+      toast(
+        !saved
+          ? problem || "The photos couldn't be added."
+          : unreadable === saved
+            ? `Folio couldn't read any writing${uploaded ? `, but ${saved === 1 ? "the photo is" : "the photos are"} saved${where}` : " in that photo"}. A sharper, closer photo usually works.`
+            : `${uploaded ? `${saved === 1 ? "The photo is" : "The photos are"} saved${where}, but the` : "The"} note couldn't be written just now. Open the photo's menu and choose Make a note from this photo to try again.`,
+      );
+    },
+    [changeJob, fileToSpace, log, refresh, router, toast],
+  );
+
+  const addBoardPhotos = useCallback<App["addBoardPhotos"]>(
+    (files, spaceId) => {
+      const photos = files.filter((file) => file.type.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp)$/i.test(file.name));
+      if (photos.length < files.length) toast("Only photos can be added as board photos.");
+      if (!photos.length) return;
+      if (photos.length > MAX_BOARD_PHOTOS) toast(`Only the first ${MAX_BOARD_PHOTOS} photos were added.`);
+      void draftFromPhotos(photos.slice(0, MAX_BOARD_PHOTOS), spaceId);
+      toast(
+        photos.length === 1
+          ? "Saving the photo and drafting your note. Keep working."
+          : "Saving the photos and drafting your note. Keep working.",
+      );
+    },
+    [draftFromPhotos, toast],
+  );
+
+  const noteFromPhoto = useCallback<App["noteFromPhoto"]>(
+    (doc) => {
+      const current = dataRef.current;
+      const spaceId =
+        current.spaces.find((space) => space.documentIds.includes(doc.id))?.id ||
+        current.spaces[0]?.id ||
+        createSpaceRef.current("My notes");
+      void draftFromPhotos([doc], spaceId);
+      toast("Reading the photo. The note will appear in the course.");
+    },
+    [draftFromPhotos, toast],
+  );
+
   const cancelJob = useCallback((id: string) => controllers.current.get(id)?.abort(), []);
 
   const retryProcessing = useCallback(
@@ -556,6 +727,9 @@ export function AppProvider({
     [update],
   );
 
+  createNoteRef.current = createNote;
+  createSpaceRef.current = createSpace;
+
   // Saving a passage or answer goes into the note that's open; otherwise it
   // starts a new note in the source's space.
   const capture = useCallback(
@@ -630,6 +804,8 @@ export function AppProvider({
       refresh,
       jobs,
       upload,
+      addBoardPhotos,
+      noteFromPhoto,
       cancelJob,
       retryProcessing,
       toast,
@@ -664,7 +840,7 @@ export function AppProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       user, signOut, registerPasskey, data, update, sync.status, sync.at, documents, loading,
-      documentError, refresh, jobs, upload, cancelJob, retryProcessing, toast, toasts, dismissToast,
+      documentError, refresh, jobs, upload, addBoardPhotos, noteFromPhoto, cancelJob, retryProcessing, toast, toasts, dismissToast,
       log, openDoc, showSource, docTarget, peek, tutorOpen, setTutorOpen, tutorSeed, ask, dialog,
       createSpace, fileToSpace, toggleFavorite, openOriginal, restoreDocument, deleteDocument,
       capture, remember, createNote, sidebarOpen,

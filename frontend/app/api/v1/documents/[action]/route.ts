@@ -88,7 +88,7 @@ async function process(request: NextRequest, userId: string) {
   const body = await readJson<UploadRequest>(request);
   if (!body.documentId) throw new ApiError(400, "Document ID is required");
   const supabase = supabaseAdmin();
-  const { data: document, error } = await supabase.from("vault_documents").select("id,title,storage_path,mime_type,user_id,status,content,updated_at").eq("id", body.documentId).eq("user_id", userId).is("deleted_at", null).maybeSingle();
+  const { data: document, error } = await supabase.from("vault_documents").select("id,title,storage_path,mime_type,byte_size,user_id,status,content,updated_at").eq("id", body.documentId).eq("user_id", userId).is("deleted_at", null).maybeSingle();
   if (error || !document) throw new ApiError(404, "Document not found");
   if (document.status === "READY") return NextResponse.json({ documentId: document.id, status: "READY" });
   if (document.status === "UPLOADING") throw new ApiError(409, "Complete the upload before processing");

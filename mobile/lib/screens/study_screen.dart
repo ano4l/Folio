@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ai_content.dart';
 import '../widgets/folio_ui.dart';
 import 'ask_ai_screen.dart';
+import 'board_photo_flow.dart';
 import 'document_reader_screen.dart';
 import 'session_screen.dart';
 import 'documents_screen.dart';
@@ -383,7 +384,9 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
   }
 
   Future<void> _manage(AppState state, StudySpace space, String action) async {
-    if (action == 'rename') {
+    if (action == 'board') {
+      await addBoardPhotosFlow(context, spaceId: space.id);
+    } else if (action == 'rename') {
       final name = await _nameDialog(
         context,
         'Rename course',
@@ -472,6 +475,10 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
             onSelected: (action) => _manage(state, space, action),
             itemBuilder:
                 (_) => const [
+                  PopupMenuItem(
+                    value: 'board',
+                    child: Text('Add board photos'),
+                  ),
                   PopupMenuItem(value: 'rename', child: Text('Rename')),
                   PopupMenuItem(
                     value: 'pdf',
@@ -648,13 +655,23 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
                 onChanged:
                     (v) => setState(() => _query = v.trim().toLowerCase()),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed:
+                      () => addBoardPhotosFlow(context, spaceId: space.id),
+                  icon: const Icon(Icons.photo_camera_back_outlined),
+                  label: const Text('Board photo'),
+                ),
+              ),
+              const SizedBox(height: 4),
               if (notes.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     _query.isEmpty
-                        ? 'No notes yet. Save an explanation from a study chat, a passage from the reader, or write your own.'
+                        ? 'No notes yet. Photograph the lecture board, save an explanation from a study chat or a passage from the reader, or write your own.'
                         : 'No notes match this search.',
                   ),
                 ),
@@ -735,7 +752,15 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
                             ),
                           ],
                         ),
-                        SelectableText(note.body),
+                        if (note.origin == 'board') ...[
+                          Text(
+                            'From a board photo',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          AiContent(text: note.body),
+                        ] else
+                          SelectableText(note.body),
                         TextButton.icon(
                           onPressed:
                               () => _openSource(

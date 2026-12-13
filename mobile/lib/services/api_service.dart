@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/document.dart';
 import '../models/study.dart';
+import 'board_notes.dart';
 import 'document_scanner.dart';
 import 'processing_recovery.dart';
 
@@ -272,15 +273,11 @@ class ApiService {
       }
     }
 
-    final file = File(filePath);
-    final size = await file.length();
+    final size = await File(filePath).length();
     if (size < 1 || size > 20 * 1024 * 1024) {
       throw const ApiException('Choose a file smaller than 20 MB.');
     }
-    onStage?.call('Preparing secure upload…');
-    final bytes = await file.readAsBytes();
-    final fileName = file.uri.pathSegments.last;
-    final mimeType = _mimeType(fileName);
+    _mimeType(File(filePath).uri.pathSegments.last);
     onStage?.call('Reading text on your device…');
     List<Map<String, dynamic>> extractedPages = [];
     try {
@@ -290,6 +287,49 @@ class ApiService {
         'Device reading unavailable. Uploading original for review…',
       );
     }
+    ensureCurrent();
+    final documentId = await storeDocument(
+      filePath: filePath,
+      title: title,
+      category: category,
+      onStage: onStage,
+    );
+    ensureCurrent();
+    onUploaded?.call(documentId);
+    return processDocumentAutomatically(
+      documentId,
+      extractedPages: extractedPages,
+      onStage: onStage,
+    );
+  }
+
+  /// Puts a file in secure storage and returns its document id, without
+  /// reading it.
+  Future<String> storeDocument({
+    required String filePath,
+    required String title,
+    String category = 'Document',
+    ValueChanged<String>? onStage,
+  }) async {
+    final generation = _sessionGeneration;
+    void ensureCurrent() {
+      if (generation != _sessionGeneration) {
+        throw const ApiException(
+          'Upload interrupted because the account changed.',
+          401,
+        );
+      }
+    }
+
+    final file = File(filePath);
+    final size = await file.length();
+    if (size < 1 || size > 20 * 1024 * 1024) {
+      throw const ApiException('Choose a file smaller than 20 MB.');
+    }
+    onStage?.call('Preparing secure upload…');
+    final bytes = await file.readAsBytes();
+    final fileName = file.uri.pathSegments.last;
+    final mimeType = _mimeType(fileName);
     ensureCurrent();
     final prepared = await _request(
       '/v1/documents/upload-url',
@@ -327,11 +367,42 @@ class ApiService {
       body: {'documentId': documentId},
     );
     ensureCurrent();
-    onUploaded?.call(documentId);
-    return processDocumentAutomatically(
-      documentId,
-      extractedPages: extractedPages,
-      onStage: onStage,
+    return documentId;
+  }
+
+  /// Has a stored photo of a lecture board read into a note. Throws an
+  /// [ApiException] with code `NOT_READABLE` when no writing could be read.
+  Future<BoardReading> readBoardPhoto(
+    String documentId, {
+    String courseName = '',
+    bool retitle = false,
+  }) async {
+    final result = await _request(
+      '/v1/ai/task',
+      method: 'POST',
+      body: {
+        'task': 'board',
+        'documentId': documentId,
+        if (courseName.trim().isNotEmpty)
+          'courseName':
+              courseName.trim().length > 160
+                  ? courseName.trim().substring(0, 160)
+                  : courseName.trim(),
+        'retitle': retitle,
+      },
+    );
+    final note = result['note'];
+    if (note is! String || note.trim().isEmpty) {
+      throw const ApiException('Folio returned an invalid note.');
+    }
+    return BoardReading(
+      title: result['title'] is String ? result['title'] as String : '',
+      note: note,
+      documentTitle:
+          result['documentTitle'] is String
+              ? result['documentTitle'] as String
+              : '',
+      unclear: (result['unclear'] as num?)?.toInt() ?? 0,
     );
   }
 

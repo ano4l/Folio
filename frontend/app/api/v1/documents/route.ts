@@ -11,13 +11,14 @@ export async function GET(request: NextRequest) {
   try {
     const user = await currentUser(request);
     const { data, error } = await supabaseAdmin().from("vault_documents")
-      .select("id,title,category,status,page_number,page_count,content,summary,entities,confidence,created_at")
+      .select("id,title,category,status,page_number,page_count,content,summary,entities,confidence,created_at,mime_type")
       .eq("user_id", user.id).is("deleted_at", null).order("created_at", { ascending: false });
     if (error) throw new Error(`Unable to load documents: ${error.code}`);
     return NextResponse.json({ documents: (data || []).map(document => ({
       id: document.id,
       title: document.title,
       type: document.category,
+      kind: document.mime_type === "application/pdf" ? "pdf" : String(document.mime_type).startsWith("image/") ? "image" : "word",
       date: new Date(document.created_at).toLocaleDateString("en-ZA", { day: "2-digit", month: "short", year: "numeric" }),
       pages: document.page_count,
       status: mapStatus(document.status),

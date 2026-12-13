@@ -79,6 +79,7 @@ class StudyNote {
     this.sourcePage,
     this.createdAt = '',
     this.updatedAt = '',
+    this.origin = '',
   });
 
   final String id;
@@ -94,6 +95,9 @@ class StudyNote {
   /// has been edited or synced.
   final String updatedAt;
 
+  /// `board` when the AI drafted the note from photos of a lecture board.
+  final String origin;
+
   StudyNote copyWith({String? title, String? body, String? updatedAt}) =>
       StudyNote(
         id: id,
@@ -105,6 +109,7 @@ class StudyNote {
         sourcePage: sourcePage,
         createdAt: createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
+        origin: origin,
       );
 
   Map<String, dynamic> toJson() => {
@@ -117,6 +122,7 @@ class StudyNote {
     'sourcePage': sourcePage,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
+    if (origin.isNotEmpty) 'origin': origin,
   };
 
   factory StudyNote.fromJson(Map<String, dynamic> json) => StudyNote(
@@ -129,6 +135,7 @@ class StudyNote {
     sourcePage: (json['sourcePage'] as num?)?.toInt(),
     createdAt: '${json['createdAt'] ?? ''}',
     updatedAt: '${json['updatedAt'] ?? ''}',
+    origin: json['origin'] == 'board' ? 'board' : '',
   );
 }
 

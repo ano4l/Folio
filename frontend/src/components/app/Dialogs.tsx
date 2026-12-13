@@ -1,11 +1,12 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PDFDocument, degrees } from "pdf-lib";
-import { ArrowDown, ArrowUp, Camera, Download, FilePlus2, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Download, FilePlus2, Images, Trash2, Upload, X } from "lucide-react";
 import { api } from "../workspace/api";
 import { categories, newId, today, type Space, type Task, type VaultDocument } from "../workspace/models";
 import { reorder, validateFiles } from "../workspace/DocumentTools";
+import { MAX_BOARD_PHOTOS } from "../workspace/board";
 import { download, textPdf } from "../workspace/exports";
 import { daysUntil, plural, revisionPlan, spaceColor, spaceColors } from "../workspace/study";
 import { useApp } from "./state";
@@ -17,6 +18,7 @@ export default function Dialogs() {
   const close = () => app.setDialog(null);
   if (!dialog || dialog.type === "palette") return null;
   if (dialog.type === "upload") return <UploadDialog spaceId={dialog.spaceId} initial={dialog.files} onClose={close} />;
+  if (dialog.type === "board") return <BoardDialog spaceId={dialog.spaceId} initial={dialog.files} onClose={close} />;
   if (dialog.type === "tools") return <ToolsDialog onClose={close} />;
   if (dialog.type === "space") return <SpaceDialog space={dialog.space} onClose={close} />;
   if (dialog.type === "task")
@@ -149,6 +151,138 @@ function UploadDialog({ spaceId, initial, onClose }: { spaceId?: string; initial
             </Select>
           </Field>
         </div>
+      </div>
+    </Dialog>
+  );
+}
+
+const isPhoto = (file: File) => file.type.startsWith("image/") || /\.(jpe?g|png|heic|heif|webp)$/i.test(file.name);
+
+/** Photos of a lecture board go into a course and come back as a draft note. */
+function BoardDialog({ spaceId, initial, onClose }: { spaceId?: string; initial?: File[]; onClose: () => void }) {
+  const app = useApp();
+  const spaces = app.data.spaces;
+  const [files, setFiles] = useState<File[]>(() => (initial || []).filter(isPhoto).slice(0, MAX_BOARD_PHOTOS)),
+    [space, setSpace] = useState(spaceId || spaces[0]?.id || ""),
+    [name, setName] = useState(""),
+    [note, setNote] = useState("");
+  const camera = useRef<HTMLInputElement>(null),
+    gallery = useRef<HTMLInputElement>(null);
+  // Previews are local object URLs: nothing leaves the device until Add.
+  const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files]);
+  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
+
+  const add = (incoming: File[]) => {
+    const photos = incoming.filter(isPhoto);
+    const room = MAX_BOARD_PHOTOS - files.length;
+    setNote(
+      photos.length < incoming.length
+        ? "Only photos can be added here."
+        : photos.length > room
+          ? `Up to ${MAX_BOARD_PHOTOS} photos at a time. Add the rest as a second batch.`
+          : "",
+    );
+    setFiles([...files, ...photos.slice(0, Math.max(0, room))]);
+  };
+  const ready = files.length > 0 && (space ? true : name.trim().length > 0);
+  const save = () => {
+    if (!ready) return;
+    app.addBoardPhotos(files, space || app.createSpace(name));
+    onClose();
+  };
+  const pick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    add(Array.from(event.target.files || []));
+    event.target.value = "";
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Board photos"
+      description="The board, a slide or a handwritten page. Folio keeps the photos in the course and drafts a note from what is written."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!ready} onClick={save}>
+            {files.length > 1 ? `Add ${files.length} photos` : "Add photo"}
+          </Button>
+        </>
+      }
+    >
+      <div
+        className="flex flex-col gap-4"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          add(Array.from(event.dataTransfer.files));
+        }}
+      >
+        <input ref={camera} type="file" className="sr-only" tabIndex={-1} aria-hidden capture="environment" accept="image/*" onChange={pick} />
+        <input ref={gallery} type="file" className="sr-only" tabIndex={-1} aria-hidden multiple accept="image/*" onChange={pick} />
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => camera.current?.click()}
+            disabled={files.length >= MAX_BOARD_PHOTOS}
+            className="transition-ui press flex flex-col items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 py-4 text-center hover:border-accent hover:bg-subtle disabled:pointer-events-none disabled:opacity-50"
+          >
+            <Camera size={18} className="text-accent" />
+            <span className="text-base font-medium">Take a photo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => gallery.current?.click()}
+            disabled={files.length >= MAX_BOARD_PHOTOS}
+            className="transition-ui press flex flex-col items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 py-4 text-center hover:border-accent hover:bg-subtle disabled:pointer-events-none disabled:opacity-50"
+          >
+            <Images size={18} className="text-accent" />
+            <span className="text-base font-medium">Choose from gallery</span>
+          </button>
+        </div>
+        {files.length > 0 && (
+          <ul className="grid grid-cols-3 gap-2" aria-label="Photos to add">
+            {files.map((file, index) => (
+              <li key={previews[index]} className="animate-pop group relative aspect-[4/3] overflow-hidden rounded-md border border-line bg-subtle">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previews[index]} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+                <span className="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1.5 font-mono text-xs text-white">{index + 1}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${index + 1}`}
+                  onClick={() => setFiles(files.filter((_, at) => at !== index))}
+                  className="transition-ui press-sm absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {files.length > 1 && (
+          <p className="-mt-2 text-xs text-ink-3">The photos become one note, in this order.</p>
+        )}
+        {spaces.length ? (
+          <Field label="Course">
+            <Select value={space} onChange={(event) => setSpace(event.target.value)}>
+              {spaces.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="Course" hint="Photos live in a course. Name the one this lecture belongs to.">
+            <Input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Database Systems 2" />
+          </Field>
+        )}
+        <p className="text-sm text-ink-3">
+          Handwriting can be misread. The note is a draft: anything Folio could not read is marked [unclear], and the
+          photo stays beside it so you can check.
+        </p>
+        <Notice key={note}>{note}</Notice>
       </div>
     </Dialog>
   );

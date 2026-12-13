@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/server/supabase";
 import { aiConfigured, generateOpenRouterText } from "@/lib/server/openrouter";
 import { focusExcerpt } from "@/lib/server/answers";
 import { coursePolicy, explainLanguage, languageInstruction, lessonPolicyInstruction, markPolicyInstruction, policyBlocks } from "@/lib/server/ai-policy";
+import { PHOTO_TYPES, UNREADABLE_PHOTO, readBoardPhoto, saveBoardReading } from "@/lib/server/board-photo";
 import {
   advertRequest, checkLesson, conceptsRequest, generateChecked, lessonCitations, lessonRequest, markRequest, matchPassages,
   MAX_ADVERT_CHARS, outOfFor, parseAdvert, parseConcepts, parseMark, sampleSources, ungroundedMark,
@@ -144,6 +145,37 @@ export async function POST(request: NextRequest) {
       }), reply => checkLesson(reply, sources.length));
       await record(supabase, user.id, result.model, true, result.value.numbers.length);
       return NextResponse.json({ text: result.value.text, citations: lessonCitations(result.value.numbers, sources) }, { headers: noStore });
+    }
+
+    if (body.task === "board") {
+      if (typeof body.documentId !== "string" || !UUID.test(body.documentId)) throw new ApiError(400, "Choose a photo");
+      const courseName = body.courseName === undefined || body.courseName === null ? "" : text(body.courseName, 0, 160, "Use a course name under 160 characters");
+      const { data: photo, error } = await supabase.from("vault_documents").select("id,user_id,title,storage_path,mime_type,byte_size,status")
+        .eq("id", body.documentId).eq("user_id", user.id).is("deleted_at", null).maybeSingle();
+      if (error) throw new Error(`Unable to load the photo: ${error.code}`);
+      if (!photo) throw new ApiError(404, "Photo not found");
+      if (!PHOTO_TYPES.has(photo.mime_type)) return coded(422, "Only JPG and PNG photos can be turned into a note this way.", "NOT_A_PHOTO");
+      if (photo.status === "UPLOADING") throw new ApiError(409, "Finish uploading the photo first");
+      if (!aiConfigured()) throw new AiUnavailable();
+      let reading;
+      try {
+        reading = await readBoardPhoto(photo, { courseName, signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]) });
+      } catch (problem) {
+        // Provider errors may echo what was sent. Log the reason only.
+        console.warn("Board photo could not be read", problem instanceof Error ? problem.message : "Unknown provider error");
+        throw new AiUnavailable();
+      }
+      const result = reading.value;
+      // A photo added as a board photo has a placeholder title; one the
+      // student named themselves keeps its name.
+      const title = result.readable && result.title && body.retitle === true ? result.title : undefined;
+      await saveBoardReading(photo, result, title);
+      await record(supabase, user.id, reading.model, result.readable, result.readable ? 1 : 0);
+      if (!result.readable) return coded(422, UNREADABLE_PHOTO, "NOT_READABLE");
+      return NextResponse.json({
+        title: result.title, note: result.note, transcript: result.transcript, unclear: result.unclear,
+        documentTitle: title ?? photo.title,
+      }, { headers: noStore });
     }
 
     throw new ApiError(400, "Unknown task");

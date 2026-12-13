@@ -3,6 +3,7 @@ const documentCategories = <String>[
   'Document',
   'Study Material',
   'Lecture Notes',
+  'Board Photo',
   'Textbook & Reading',
   'Assignment & Coursework',
   'Exam & Past Paper',

@@ -10,6 +10,7 @@ import {
   List,
   MessageSquareText,
   MoreHorizontal,
+  NotebookPen,
   PanelRight,
   Pencil,
   RotateCcw,
@@ -111,6 +112,7 @@ function useThumb(doc: VaultDocument, holder: React.RefObject<HTMLElement | null
 }
 
 const kindIcon = (doc: VaultDocument) => {
+  if (doc.kind) return doc.kind === "image" ? FileImage : doc.kind === "word" ? FileType2 : FileText;
   const text = `${doc.type} ${doc.title}`.toLowerCase();
   return /image|photo|scan|\.png|\.jpe?g/.test(text) ? FileImage : /word|docx/.test(text) ? FileType2 : FileText;
 };
@@ -183,6 +185,11 @@ export function DocMenu({ doc, trigger }: { doc: VaultDocument; trigger?: ReactN
       >
         Ask the tutor
       </MenuItem>
+      {doc.kind === "image" && (
+        <MenuItem icon={<NotebookPen size={15} />} onSelect={() => app.noteFromPhoto(doc)}>
+          Make a note from this photo
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem icon={<Star size={15} />} onSelect={() => app.toggleFavorite(doc.id)}>
         {favorite ? "Remove from favourites" : "Add to favourites"}

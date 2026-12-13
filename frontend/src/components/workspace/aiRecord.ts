@@ -19,6 +19,8 @@ export type AiRecord = {
     answersMarked: number;
     lessons: number;
     translations: number;
+    /** Notes drafted from photos of a lecture board. */
+    boardNotes: number;
   };
   sources: { title: string; count: number }[];
   dates: { first?: string; last?: string; days: string[] };
@@ -71,7 +73,7 @@ export function buildAiRecord(
     days.add(day(iso));
     stamps.push(iso);
   };
-  const ai = { questions: 0, unplacedQuestions: 0, summaries: 0, quizzes: 0, answersMarked: 0, lessons: 0, translations: 0 };
+  const ai = { questions: 0, unplacedQuestions: 0, summaries: 0, quizzes: 0, answersMarked: 0, lessons: 0, translations: 0, boardNotes: 0 };
 
   for (const entry of data.activity) {
     if (entry.category !== "AI Queries" || !within(entry.at)) continue;
@@ -106,6 +108,12 @@ export function buildAiRecord(
     if (!mine(lesson.spaceId) || !within(lesson.createdAt)) continue;
     ai.lessons++;
     touch(lesson.createdAt);
+  }
+  for (const note of data.notes) {
+    if (note.origin !== "board" || !mine(note.spaceId) || !within(note.createdAt)) continue;
+    ai.boardNotes++;
+    touch(note.createdAt);
+    if (note.documentTitle) sources.set(note.documentTitle, (sources.get(note.documentTitle) ?? 0) + 1);
   }
   for (const paper of data.papers) {
     if (!mine(paper.spaceId)) continue;
@@ -163,7 +171,7 @@ export function aiRecordMarkdown(
   now: Date = new Date(),
 ): string {
   const { ai, own, dates } = record;
-  const total = ai.questions + ai.summaries + ai.quizzes + ai.answersMarked + ai.lessons + ai.translations;
+  const total = ai.questions + ai.summaries + ai.quizzes + ai.answersMarked + ai.lessons + ai.translations + ai.boardNotes;
   const period =
     record.period.from || record.period.to
       ? `${record.period.from || "the start"} to ${record.period.to || dateValue(now)}`
@@ -192,6 +200,7 @@ export function aiRecordMarkdown(
       `- Practice quizzes generated: ${ai.quizzes}`,
       `- Written answers marked by the AI: ${ai.answersMarked}`,
       `- Lessons generated: ${ai.lessons}`,
+      ...(ai.boardNotes ? [`- Notes drafted from photos of the lecture board: ${ai.boardNotes}`] : []),
       ...(ai.translations ? [`- Explanations translated: ${ai.translations}`] : []),
     );
     if (ai.unplacedQuestions)

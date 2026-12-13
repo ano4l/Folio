@@ -7,6 +7,8 @@ export type VaultDocument = {
   date: string;
   pages: number;
   status: string;
+  /** What kind of file the original is. Older responses do not say. */
+  kind?: "pdf" | "word" | "image";
   confidence: number;
   summary: string;
   rawText?: string;
@@ -69,6 +71,8 @@ export type Note = {
   /** Block editor document. `text` stays as its plain-text projection. */
   content?: unknown[];
   updatedAt?: string;
+  /** "board": drafted by the AI from photos of a lecture board. */
+  origin?: "board";
 };
 export type Card = {
   id: string;
@@ -311,6 +315,7 @@ export const categories = [
   "Document",
   "Study Material",
   "Lecture Notes",
+  "Board Photo",
   "Textbook & Reading",
   "Assignment & Coursework",
   "Exam & Past Paper",

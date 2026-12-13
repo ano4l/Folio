@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   CalendarClock,
+  Camera,
   Download,
   FilePlus2,
   Files,
@@ -115,10 +116,14 @@ export default function SpaceView() {
             </button>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={newNote}>
             <NotebookPen size={15} />
             New note
+          </Button>
+          <Button onClick={() => app.setDialog({ type: "board", spaceId: space.id })}>
+            <Camera size={15} />
+            Board photo
           </Button>
           <Button variant="primary" onClick={() => app.setDialog({ type: "upload", spaceId: space.id })}>
             <Upload size={15} />
@@ -269,6 +274,10 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
               <Upload size={15} />
               Add a source
             </Button>
+            <Button onClick={() => app.setDialog({ type: "board", spaceId })}>
+              <Camera size={15} />
+              Add a board photo
+            </Button>
             <Button onClick={newNote}>
               <NotebookPen size={15} />
               Write a note
@@ -277,7 +286,7 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
         }
       >
         Lecture slides, a course outline, readings or a past paper. Folio reads them so you can search, quote, ask
-        questions and generate practice.
+        questions and generate practice. Photos of the board become notes.
       </Empty>
     );
 
@@ -475,14 +484,20 @@ function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
         icon={<NotebookPen size={18} />}
         title="No notes yet"
         action={
-          <Button variant="primary" onClick={newNote}>
-            <Plus size={15} />
-            New note
-          </Button>
+          <>
+            <Button variant="primary" onClick={newNote}>
+              <Plus size={15} />
+              New note
+            </Button>
+            <Button onClick={() => app.setDialog({ type: "board", spaceId })}>
+              <Camera size={15} />
+              From a board photo
+            </Button>
+          </>
         }
       >
         Write in blocks, start from a lecture or Cornell template, and pull passages in from your sources with
-        their page links.
+        their page links. Or photograph the board and let Folio draft the note.
       </Empty>
     );
   return (
@@ -499,6 +514,11 @@ function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
           />
         </div>
         <span className="flex-1" />
+        <Button size="sm" onClick={() => app.setDialog({ type: "board", spaceId })}>
+          <Camera size={14} />
+          <span className="max-sm:hidden">From a board photo</span>
+          <span className="sm:hidden">Photo</span>
+        </Button>
         <Button size="sm" variant="primary" onClick={newNote}>
           <Plus size={14} />
           New note
@@ -516,7 +536,7 @@ function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
                 <p className="clamp-3 mt-1 text-sm leading-5 text-ink-2">{preview(note.text) || "Empty note"}</p>
                 <span className="mt-auto truncate pt-2 text-xs text-ink-3">
                   {new Date(note.updatedAt || note.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                  {note.documentId ? ` · ${note.documentTitle}` : ""}
+                  {note.origin === "board" ? " · From a board photo" : note.documentId ? ` · ${note.documentTitle}` : ""}
                 </span>
               </Link>
               <IconButton

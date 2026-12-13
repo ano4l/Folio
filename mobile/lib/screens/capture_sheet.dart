@@ -5,10 +5,11 @@ import '../models/study.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/folio_ui.dart';
+import 'board_photo_flow.dart';
 import 'documents_screen.dart';
 import 'study_screen.dart';
 
-enum _Capture { scan, upload, tools, note }
+enum _Capture { scan, board, upload, tools, note }
 
 /// The Capture tab's action sheet: every way of adding material to Folio.
 /// Each action continues in the flow that already owns it.
@@ -36,6 +37,12 @@ Future<void> showCaptureSheet(BuildContext context) async {
                       title: 'Scan document',
                       subtitle: 'Scan pages with the camera',
                       onTap: () => Navigator.pop(sheet, _Capture.scan),
+                    ),
+                    FolioRow(
+                      icon: Icons.photo_camera_back_outlined,
+                      title: 'Board photo',
+                      subtitle: 'Save lecture board photos and get a note',
+                      onTap: () => Navigator.pop(sheet, _Capture.board),
                     ),
                     FolioRow(
                       icon: Icons.upload_file_outlined,
@@ -67,6 +74,8 @@ Future<void> showCaptureSheet(BuildContext context) async {
   switch (action) {
     case _Capture.scan:
       showDocumentUploadSheet(context, scan: true);
+    case _Capture.board:
+      await addBoardPhotosFlow(context);
     case _Capture.upload:
       showDocumentUploadSheet(context);
     case _Capture.tools:

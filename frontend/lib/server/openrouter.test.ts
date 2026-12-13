@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { generateOpenRouterText, streamAiText } from "./openrouter.ts";
 
 const originalFetch = globalThis.fetch;
-const envNames = ["OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_ZDR", "GROQ_API_KEY", "GROQ_MODEL", "GROQ_FALLBACK_MODELS", "OPENROUTER_FAST_MODEL"];
+const envNames = ["OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_ZDR", "GROQ_API_KEY", "GROQ_MODEL", "GROQ_FALLBACK_MODELS", "OPENROUTER_FAST_MODEL", "GROQ_VISION_MODELS", "OPENROUTER_VISION_MODELS"];
 const originalEnv = envNames.map((name) => process.env[name]);
 const options = {
   systemInstruction: "Answer safely",
@@ -332,4 +332,56 @@ test("a model that rejects optional features is asked again without them", async
   assert.equal(bodies[1].reasoning, undefined);
   assert.equal(bodies[1].response_format, undefined);
   assert.deepEqual(bodies[1].provider, { data_collection: "deny" });
+});
+
+test("a request with a picture goes only to vision models, with the picture beside the instructions", async () => {
+  process.env.GROQ_API_KEY = "groq-key";
+  process.env.OPENROUTER_API_KEY = "test-key";
+  delete process.env.GROQ_VISION_MODELS;
+  delete process.env.OPENROUTER_VISION_MODELS;
+  const seen: Array<{ url: string; body: Record<string, any> }> = [];
+  globalThis.fetch = async (input, init) => {
+    seen.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+    return seen.length === 1
+      ? new Response("busy", { status: 429 })
+      : Response.json({ model: "vision/model", choices: [{ message: { content: '{"readable":true}' } }] });
+  };
+  const result = await generateOpenRouterText({
+    ...options,
+    responseJsonSchema: { type: "object" },
+    images: [{ url: "data:image/jpeg;base64,AAAA" }],
+  });
+  assert.equal(result.model, "vision/model");
+  assert.deepEqual(seen.map((call) => [call.url, call.body.model]), [
+    ["https://api.groq.com/openai/v1/chat/completions", "qwen/qwen3.8-27b"],
+    ["https://openrouter.ai/api/v1/chat/completions", "openrouter/free"],
+  ]);
+  const groq = seen[0].body;
+  assert.equal(groq.reasoning_effort, "none");
+  assert.equal(groq.reasoning_format, "hidden");
+  assert.deepEqual(groq.response_format, { type: "json_object" });
+  assert.equal(groq.messages.length, 1);
+  assert.equal(groq.messages[0].role, "user");
+  assert.match(groq.messages[0].content[0].text, /^Answer safely Return JSON only[\s\S]*Test source$/);
+  assert.deepEqual(groq.messages[0].content[1], { type: "image_url", image_url: { url: "data:image/jpeg;base64,AAAA" } });
+  assert.equal(seen[1].body.provider.data_collection, "deny");
+  delete process.env.GROQ_API_KEY;
+});
+
+test("the vision models are settings, and text requests never use them", async () => {
+  process.env.GROQ_API_KEY = "groq-key";
+  delete process.env.OPENROUTER_API_KEY;
+  process.env.GROQ_VISION_MODELS = "vision/one, vision/two";
+  const models: string[] = [];
+  globalThis.fetch = async (_input, init) => {
+    const model = JSON.parse(String(init?.body)).model as string;
+    models.push(model);
+    return model === "vision/one"
+      ? new Response("gone", { status: 404 })
+      : Response.json({ model, choices: [{ message: { content: "Read" } }] });
+  };
+  await generateOpenRouterText({ ...options, images: [{ url: "https://storage.example/photo.jpg" }] });
+  await generateOpenRouterText(options);
+  assert.deepEqual(models, ["vision/one", "vision/two", "llama-3.3-70b-versatile"]);
+  delete process.env.GROQ_API_KEY;
 });
