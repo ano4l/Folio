@@ -2,74 +2,96 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-@font-face {
-  font-family: "Fraunces";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("/fonts/Fraunces-SemiBold.ttf") format("truetype");
-}
-
-/* Design tokens. Six type sizes, three radii, one accent. */
+/* Design tokens: the folio. identity.
+   Deep Acacia #172F2C, Living Sage #C2D4B5, African Copper #D19A72,
+   Archive #F0ECE2, Obsidian #222624. Six type sizes, three radii. */
 :root {
-  --canvas: #f7f6f3;
-  --surface: #ffffff;
-  --subtle: #f1f0ec;
-  --hover: rgba(20, 23, 31, 0.05);
-  --selected: rgba(20, 23, 31, 0.08);
-  --line: #e4e2dc;
-  --line-strong: #cfccc4;
-  --ink: #14171f;
-  --ink-2: #4a5160;
-  --ink-3: #7a8090;
-  --accent: #0e7c74;
-  --accent-hover: #0a605e;
-  --accent-soft: #e3f2f0;
-  --on-accent: #ffffff;
-  --amber: #b4690e;
-  --amber-soft: #fbf0dd;
-  --danger: #b3432d;
-  --danger-soft: #fbe9e5;
-  --success: #1e7e34;
-  --success-soft: #e6f4e8;
+  --canvas: #f0ece2;
+  --surface: #faf8f2;
+  --subtle: #e7e2d5;
+  --hover: rgba(34, 38, 36, 0.05);
+  --selected: rgba(23, 47, 44, 0.09);
+  --line: #ddd7c8;
+  --line-strong: #c8c1ae;
+  --ink: #222624;
+  --ink-2: #535d57;
+  --ink-3: #6f7871;
+  --accent: #172f2c;
+  --accent-hover: #21443f;
+  --accent-soft: #dce6d3;
+  --on-accent: #f0ece2;
+  --sage: #c2d4b5;
+  --copper: #d19a72;
+  /* Copper dark enough to read as text on Archive. */
+  --amber: #9a5a31;
+  --amber-soft: #f3e2d1;
+  --danger: #a8402b;
+  --danger-soft: #f6e0d9;
+  --success: #2f6b4a;
+  --success-soft: #dcebdd;
   --mark: rgba(250, 204, 21, 0.45);
   --paper: #ffffff;
-  --overlay: rgba(20, 23, 31, 0.35);
-  --pop-shadow: 0 8px 28px rgba(20, 23, 31, 0.12), 0 2px 6px rgba(20, 23, 31, 0.06);
+  --overlay: rgba(23, 47, 44, 0.4);
+  --pop-shadow: 0 8px 28px rgba(23, 47, 44, 0.14), 0 2px 6px rgba(23, 47, 44, 0.06);
+  --side: #172f2c;
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --canvas: #0f1115;
-  --surface: #16191f;
-  --subtle: #1c2028;
-  --hover: rgba(236, 238, 242, 0.06);
-  --selected: rgba(236, 238, 242, 0.1);
-  --line: #272c36;
-  --line-strong: #363c48;
-  --ink: #eceef2;
-  --ink-2: #a9b0bd;
-  --ink-3: #7b8392;
-  --accent: #3db8ac;
-  --accent-hover: #55c9be;
-  --accent-soft: #12302e;
-  --on-accent: #06201e;
-  --amber: #e0a04a;
-  --amber-soft: #33260f;
-  --danger: #ef7c66;
-  --danger-soft: #3a1a14;
-  --success: #5cc27a;
-  --success-soft: #14301c;
+  --canvas: #0f1716;
+  --surface: #15201e;
+  --subtle: #1b2826;
+  --hover: rgba(240, 236, 226, 0.06);
+  --selected: rgba(194, 212, 181, 0.14);
+  --line: #25342f;
+  --line-strong: #34463f;
+  --ink: #eceadf;
+  --ink-2: #aeb8ae;
+  --ink-3: #808c84;
+  --accent: #c2d4b5;
+  --accent-hover: #d3e1c8;
+  --accent-soft: #21352f;
+  --on-accent: #172f2c;
+  --sage: #c2d4b5;
+  --copper: #d19a72;
+  --amber: #d9a57f;
+  --amber-soft: #38291d;
+  --danger: #e88670;
+  --danger-soft: #3a1c15;
+  --success: #86c59c;
+  --success-soft: #16301f;
   --mark: rgba(250, 204, 21, 0.3);
-  --paper: #1c2028;
-  --overlay: rgba(0, 0, 0, 0.55);
+  --paper: #1b2826;
+  --overlay: rgba(0, 0, 0, 0.6);
   --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --side: #0b1211;
   color-scheme: dark;
+}
+
+/* The sidebar is always dark: the same tokens, re-pointed, so every control
+   inside it adapts without its own colour classes. */
+.side {
+  --ink: #f0ece2;
+  --ink-2: #c5d0c3;
+  --ink-3: #8fa39a;
+  --hover: rgba(194, 212, 181, 0.1);
+  --selected: rgba(194, 212, 181, 0.2);
+  --line: rgba(194, 212, 181, 0.16);
+  --line-strong: rgba(194, 212, 181, 0.32);
+  --accent: #c2d4b5;
+  --accent-hover: #d3e1c8;
+  --accent-soft: rgba(194, 212, 181, 0.18);
+  --on-accent: #172f2c;
+  --amber: #d19a72;
+  --surface: var(--side);
+  --subtle: var(--side);
+  background: var(--side);
+  color: var(--ink);
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-mono: var(--font-plex-mono), var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -85,6 +107,9 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
+  --color-sage: var(--sage);
+  --color-copper: var(--copper);
+  --color-side: var(--side);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
   --color-danger: var(--danger);
@@ -384,4 +409,20 @@
   --bn-colors-side-menu: var(--ink-3);
   --bn-font-family: var(--font-sans);
   --bn-border-radius: 6px;
+}
+
+/* Instrument Serif ships in one weight. Unlayered so it wins over weight
+   utilities: a synthesised bold would spoil the letterforms. */
+.font-display {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* Small mono label above a title, e.g. TUE, 28 JAN. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
 }

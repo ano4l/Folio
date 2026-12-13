@@ -9,6 +9,7 @@ import {
   FilePlus2,
   Files,
   GraduationCap,
+  Headphones,
   Layers3,
   MoreHorizontal,
   NotebookPen,
@@ -21,7 +22,8 @@ import {
   Upload,
 } from "lucide-react";
 import { dueCards, today } from "../../workspace/models";
-import { daysUntil, extractTopics, plural, spaceColor, topicMastery } from "../../workspace/study";
+import { daysUntil, plural, spaceColor } from "../../workspace/study";
+import { courseConcepts, evidence, masteryFor } from "../../workspace/learning";
 import { download, studyMarkdown } from "../../workspace/exports";
 import { useApp, useSpace } from "../state";
 import {
@@ -50,7 +52,11 @@ const Loading = () => (
 const Practice = dynamic(() => import("./Practice"), { ssr: false, loading: Loading });
 const Progress = dynamic(() => import("./Progress"), { ssr: false, loading: Loading });
 
-const TABS = ["overview", "library", "notes", "practice", "progress"] as const;
+const Course = dynamic(() => import("./Course"), { ssr: false, loading: Loading });
+
+const Papers = dynamic(() => import("./Papers"), { ssr: false, loading: Loading });
+
+const TABS = ["overview", "library", "notes", "practice", "papers", "progress", "class"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function SpaceView() {
@@ -63,7 +69,7 @@ export default function SpaceView() {
   if (!space)
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <Empty title="This space doesn't exist" action={<Button onClick={() => router.push("/today")}>Go to Today</Button>}>
+        <Empty title="This course doesn't exist" action={<Button onClick={() => router.push("/today")}>Go to Today</Button>}>
           It may have been deleted on another device.
         </Empty>
       </div>
@@ -117,7 +123,7 @@ export default function SpaceView() {
           </Button>
           <Menu
             trigger={
-              <IconButton label="Space options" size="md" className="border border-line-strong">
+              <IconButton label="Course options" size="md" className="border border-line-strong">
                 <MoreHorizontal size={16} />
               </IconButton>
             }
@@ -127,6 +133,9 @@ export default function SpaceView() {
             </MenuItem>
             <MenuItem icon={<GraduationCap size={15} />} onSelect={() => app.setDialog({ type: "exam", space })}>
               Exam date and revision plan
+            </MenuItem>
+            <MenuItem icon={<Headphones size={15} />} onSelect={() => router.push(`/listen?space=${space.id}`)}>
+              Listen to this course
             </MenuItem>
             <MenuItem
               icon={<Download size={15} />}
@@ -142,13 +151,13 @@ export default function SpaceView() {
             </MenuItem>
             <MenuSeparator />
             <MenuItem danger icon={<Trash2 size={15} />} onSelect={() => app.setDialog({ type: "delete-space", space })}>
-              Delete space
+              Delete course
             </MenuItem>
           </Menu>
         </div>
       </header>
 
-      <nav aria-label="Space sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
+      <nav aria-label="Course sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]">
         {TABS.map((item) => (
           <Link
             key={item}
@@ -180,7 +189,7 @@ export default function SpaceView() {
                   </Button>
                 }
               >
-                <MenuLabel>Not in this space yet</MenuLabel>
+                <MenuLabel>Not in this course yet</MenuLabel>
                 <div className="scroll-area max-h-72 max-w-80">
                   {unfiled.slice(0, 40).map((doc) => (
                     <MenuItem key={doc.id} onSelect={() => app.fileToSpace(doc.id, space.id)}>
@@ -197,7 +206,7 @@ export default function SpaceView() {
             empty={
               <Empty
                 icon={<Files size={18} />}
-                title="No sources in this space yet"
+                title="No sources in this course yet"
                 action={
                   <Button variant="primary" onClick={() => app.setDialog({ type: "upload", spaceId: space.id })}>
                     <Upload size={15} />
@@ -214,7 +223,9 @@ export default function SpaceView() {
       )}
       {tab === "notes" && <Notes spaceId={space.id} newNote={newNote} />}
       {tab === "practice" && <Practice spaceId={space.id} />}
+      {tab === "papers" && <Papers spaceId={space.id} />}
       {tab === "progress" && <Progress spaceId={space.id} />}
+      {tab === "class" && <Course spaceId={space.id} />}
     </div>
   );
 }
@@ -225,8 +236,14 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
   const { space, docs, notes, cards, quizzes } = useSpace(spaceId);
   const base = `/s/${spaceId}`;
   const due = dueCards(cards).length;
-  const mastery = useMemo(() => topicMastery(extractTopics(docs), quizzes), [docs, quizzes]);
-  const practised = mastery.filter((item) => item.score !== null).sort((a, b) => (a.score || 0) - (b.score || 0));
+  const mastery = useMemo(() => {
+    if (!space) return [];
+    const concepts = courseConcepts(space, docs);
+    return masteryFor(concepts, evidence(app.data, space, concepts));
+  }, [app.data, space, docs]);
+  const weakest = mastery
+    .filter((item) => item.level === "weak")
+    .sort((a, b) => (a.mean ?? 0) - (b.mean ?? 0))[0];
   const tasks = app.data.tasks
     .filter(
       (task) =>
@@ -287,19 +304,17 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
                   {due ? "Review" : "Practice"}
                 </Button>
               </li>
-              {practised[0] && practised[0].score! < 70 && (
+              {weakest && (
                 <li className="flex items-center gap-3 px-3 py-2.5">
                   <span className="flex size-7 items-center justify-center rounded-sm bg-subtle text-ink-2">
                     <Target size={15} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-medium">Weakest topic: {practised[0].topic}</p>
-                    <p className="text-sm text-ink-2">
-                      {practised[0].score}% over {plural(practised[0].answered, "answer")}
-                    </p>
+                    <p className="truncate text-base font-medium">Weakest so far: {weakest.concept.name}</p>
+                    <p className="text-sm text-ink-2">From {plural(weakest.attempts, "answer")}</p>
                   </div>
-                  <Button size="sm" onClick={() => router.push(`${base}/progress`)}>
-                    See topics
+                  <Button size="sm" onClick={() => router.push(`/session?space=${spaceId}`)}>
+                    Start a session
                   </Button>
                 </li>
               )}
@@ -399,29 +414,33 @@ function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }
               </Link>
             }
           >
-            Topics
+            Concepts
           </SectionTitle>
           {mastery.length ? (
             <Card className="divide-y divide-line">
               {mastery.slice(0, 6).map((item) => (
-                <div key={`${item.documentId}:${item.topic}`} className="px-3 py-2.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="min-w-0 flex-1 truncate text-base">{item.topic}</span>
-                    <span className="text-xs text-ink-3 tabular-nums">
-                      {item.score === null ? "Not practised" : `${item.score}%`}
-                    </span>
-                  </div>
-                  <Meter
-                    value={item.score ?? 0}
-                    tone={item.score !== null && item.score < 50 ? "danger" : item.score !== null && item.score < 70 ? "amber" : "accent"}
-                    className="mt-1.5"
-                  />
+                <div key={item.concept.id} className="flex items-baseline gap-2 px-3 py-2.5">
+                  <span className="min-w-0 flex-1 truncate text-base">{item.concept.name}</span>
+                  <span
+                    className={cn(
+                      "shrink-0 text-xs",
+                      item.level === "weak" ? "font-medium text-amber" : item.level === "secure" ? "font-medium text-success" : "text-ink-3",
+                    )}
+                  >
+                    {item.level === "unknown"
+                      ? "Not enough evidence yet"
+                      : item.level === "weak"
+                        ? "Weak"
+                        : item.level === "secure"
+                          ? "Secure"
+                          : "Developing"}
+                  </span>
                 </div>
               ))}
             </Card>
           ) : (
             <p className="rounded-md border border-dashed border-line-strong px-3 py-4 text-sm text-ink-2">
-              Topics are read from the headings in your sources.
+              Concepts are read from the headings in your sources. Edit them under Progress.
             </p>
           )}
         </section>

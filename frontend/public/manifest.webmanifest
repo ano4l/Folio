@@ -1,0 +1,13 @@
+{
+  "name": "Folio",
+  "short_name": "folio.",
+  "description": "Course material, notes, practice and a tutor that cites the page.",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F0ECE2",
+  "theme_color": "#172F2C",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

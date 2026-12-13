@@ -39,3 +39,22 @@ The mobile client still keeps its own encrypted device workspace and does not us
 
 See [development](DEVELOPMENT.md), [deployment](VERCEL_SUPABASE.md), and [testing](TESTING.md).
 
+## Identity
+
+The brand is "folio." (lowercase, with the full stop). Colours: Deep Acacia `#172F2C` (brand surfaces, primary actions), Living Sage `#C2D4B5` (selection, progress), African Copper `#D19A72` (deadlines and one emphasised word), Archive `#F0ECE2` (canvas), Obsidian `#222624` (text). Type: Instrument Serif for headlines (`font-display`, always weight 400), Geist for the interface, IBM Plex Mono for dates, codes and marks (`eyebrow` for small uppercase labels). Tokens live in `app/(app)/app.css`; the `side` class re-points them so anything inside a Deep Acacia surface (the sidebar, the session card on Today, the sign-in panel) picks the right contrast without its own colours. The logo mark in `AppRoot.tsx` and `public/icon.svg` is a vector redraw of the brand sheet, not the original artwork. The user-facing word for a space is "course".
+
+## Study Loop
+
+`src/components/workspace/learning.ts` holds the model: a course has concepts (from headings, the tutor, the student or a shared course) with prerequisites; every quiz answer, card rating, diagnostic answer and marked past-paper question is an `Attempt`; `masteryFor` turns attempts into an estimate with a range and says "not enough evidence" below four answers' worth; `planSession` builds one daily sitting (due cards, a short lesson, practice, wrap-up). Cards are scheduled with FSRS (`ts-fsrs`). Screens: `/session` (daily session and the 5-minute check), the course Progress tab (concept levels and the concept list editor), the Papers tab (sit a past paper under a timer; a mark is only shown when it was checked against a memo or set by the student), and `/listen` (lessons, summaries and cards read aloud with the device's voice).
+
+## Courses Shared With A Class
+
+A student can publish a course's name, code and concept list (never documents, notes or marks) and share a join code or link (`/join/<code>`). Whoever runs the course sets the tutor policy (open, guided, feedback only, off); it applies when the tutor is used from that course and is a classroom setting, not an enforcement mechanism. Members may opt in to sending anonymous practice results; the Class tab shows the owner per-concept bands only when at least ten learners have contributed. The AI-use record on the Class tab builds a self-reported statement from the device's activity log.
+
+## Applications
+
+`/applications` tracks jobs, internships, learnerships and bursaries: paste an advert to fill the fields (AI, with an offline parser as fallback), a kit of required documents linked to library files with a merged PDF pack, closing-date reminders on Today and in the Planner.
+
+## Offline And Low Data
+
+`public/sw.js` (registered in production only) caches static assets and pages already visited; it never caches `/api/` or `/admin`. Course files can be downloaded for offline reading from Settings; they are stored on the device outside the encrypted study data. Low-data mode skips thumbnails and opens documents as text.

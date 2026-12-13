@@ -9,6 +9,11 @@ export const SYNC_KINDS = [
   "task",
   "highlight",
   "prefs",
+  "attempt",
+  "application",
+  "paper",
+  "lesson",
+  "session",
 ] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 export type SyncItem = {
@@ -63,6 +68,12 @@ export function entities(data: WorkspaceData): Map<string, SyncItem> {
   });
   data.tasks.forEach((item) => add("task", item.id, item));
   data.highlights.forEach((item) => add("highlight", item.id, item));
+  // Workspaces saved before these lists existed may not have them yet.
+  (data.attempts || []).forEach((item) => add("attempt", item.id, item));
+  (data.applications || []).forEach((item) => add("application", item.id, item));
+  (data.papers || []).forEach((item) => add("paper", item.id, item));
+  (data.lessons || []).forEach((item) => add("lesson", item.id, item));
+  (data.sessions || []).forEach((item) => add("session", item.id, item));
   add("prefs", "main", {
     favorites: data.favorites,
     dismissedImports: data.dismissedImports,
@@ -94,12 +105,12 @@ export function pending(data: WorkspaceData, shadow: Shadow) {
   return { upserts, deletes };
 }
 
-const withId = <T extends { id: string }>(list: T[], item: T) =>
-  list.some((entry) => entry.id === item.id)
-    ? list.map((entry) => (entry.id === item.id ? item : entry))
-    : [...list, item];
-const without = <T extends { id: string }>(list: T[], id: string) =>
-  list.filter((entry) => entry.id !== id);
+const withId = <T extends { id: string }>(list: T[] | undefined, item: T) =>
+  (list || []).some((entry) => entry.id === item.id)
+    ? (list || []).map((entry) => (entry.id === item.id ? item : entry))
+    : [...(list || []), item];
+const without = <T extends { id: string }>(list: T[] | undefined, id: string) =>
+  (list || []).filter((entry) => entry.id !== id);
 
 export function applyRemote(data: WorkspaceData, items: SyncItem[]): WorkspaceData {
   let next = data;
@@ -119,6 +130,19 @@ export function applyRemote(data: WorkspaceData, items: SyncItem[]): WorkspaceDa
         ...next,
         highlights: gone ? without(next.highlights, item.id) : withId(next.highlights, value),
       };
+    else if (item.kind === "attempt")
+      next = { ...next, attempts: gone ? without(next.attempts, item.id) : withId(next.attempts, value) };
+    else if (item.kind === "application")
+      next = {
+        ...next,
+        applications: gone ? without(next.applications, item.id) : withId(next.applications, value),
+      };
+    else if (item.kind === "paper")
+      next = { ...next, papers: gone ? without(next.papers, item.id) : withId(next.papers, value) };
+    else if (item.kind === "lesson")
+      next = { ...next, lessons: gone ? without(next.lessons, item.id) : withId(next.lessons, value) };
+    else if (item.kind === "session")
+      next = { ...next, sessions: gone ? without(next.sessions, item.id) : withId(next.sessions, value) };
     else if (item.kind === "quiz") {
       const quizzes = { ...next.quizzes };
       if (gone) delete quizzes[item.id];

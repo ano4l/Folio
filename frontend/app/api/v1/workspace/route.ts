@@ -6,7 +6,11 @@ import { supabaseAdmin } from "@/lib/server/supabase";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const KINDS = new Set(["space", "note", "card", "quiz", "chat", "task", "highlight", "prefs"]);
+const ORIGINAL_KINDS = new Set(["space", "note", "card", "quiz", "chat", "task", "highlight", "prefs"]);
+const KINDS = new Set([
+  "space", "note", "card", "quiz", "chat", "task", "highlight", "prefs",
+  "attempt", "application", "paper", "lesson", "session",
+]);
 const MAX_ITEMS = 200;
 const MAX_ITEM_BYTES = 400_000;
 type Item = { kind?: unknown; id?: unknown; data?: unknown; deleted?: unknown };
@@ -58,8 +62,16 @@ export async function PUT(request: NextRequest) {
       if (!deleted && JSON.stringify(item.data).length > MAX_ITEM_BYTES) throw new ApiError(413, "A record is too large to sync");
       return { user_id: user.id, kind: item.kind, id: item.id, data: deleted ? null : item.data, deleted };
     });
-    const { data, error } = await supabaseAdmin().from("workspace_items")
-      .upsert(rows, { onConflict: "user_id,kind,id" }).select("kind,id,rev");
+    const save = (batch: typeof rows) => supabaseAdmin().from("workspace_items")
+      .upsert(batch, { onConflict: "user_id,kind,id" }).select("kind,id,rev");
+    let { data, error } = await save(rows);
+    // 23514: the table's kind constraint predates the newer record types (the
+    // 0004 migration has not been run). Save what the table accepts so notes
+    // and cards keep syncing; the rest stays on the device and is retried.
+    if (error?.code === "23514") {
+      const accepted = rows.filter(row => ORIGINAL_KINDS.has(row.kind));
+      ({ data, error } = accepted.length ? await save(accepted) : { data: [], error: null });
+    }
     if (error) {
       const missing = unavailable(error.code);
       if (missing) return missing;

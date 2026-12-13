@@ -32,6 +32,34 @@ function readSaved(account: string): Saved {
 }
 class Unavailable extends Error {}
 
+/**
+ * The route returns at most 5000 records per pull, and a Supabase project can
+ * cap a response lower (1000 rows by default). A page this long may therefore
+ * have been cut short, so another is requested.
+ */
+const PULL_PAGE = 1000;
+/** The server accepts 200 records per upload; stay under it and under its body limit. */
+const PUSH_RECORDS = 100;
+const PUSH_BYTES = 1_500_000;
+
+function batches(items: SyncItem[]): SyncItem[][] {
+  const groups: SyncItem[][] = [];
+  let group: SyncItem[] = [],
+    size = 0;
+  for (const item of items) {
+    const bytes = item.deleted ? 60 : JSON.stringify(item.data).length + 60;
+    if (group.length && (group.length >= PUSH_RECORDS || size + bytes > PUSH_BYTES)) {
+      groups.push(group);
+      group = [];
+      size = 0;
+    }
+    group.push(item);
+    size += bytes;
+  }
+  if (group.length) groups.push(group);
+  return groups;
+}
+
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(`${API_URL}/v1/${path}`, {
     method: body === undefined ? "GET" : "PUT",
@@ -79,23 +107,27 @@ export function useSync(
 
   const cycle = useCallback(
     async (full: boolean) => {
-      const pulled = await request<{ items: SyncItem[]; cursor: number }>(
-        `workspace?since=${full ? 0 : saved.current.cursor}`,
-      );
-      if (pulled.items.length) {
-        const outcome = reconcile(current.current, saved.current.shadow, pulled.items);
-        saved.current = { cursor: Math.max(saved.current.cursor, pulled.cursor), shadow: outcome.shadow };
-        if (outcome.accepted.length) {
-          current.current = applyRemote(current.current, outcome.accepted);
-          const accepted = outcome.accepted;
-          update((previous) => applyRemote(previous, accepted));
+      // A pull returns one page; keep asking until a page comes back short.
+      // On a full pull the pages are walked from zero, not from the saved cursor.
+      for (let since = full ? 0 : saved.current.cursor; ; ) {
+        const pulled = await request<{ items: SyncItem[]; cursor: number }>(
+          `workspace?since=${since}`,
+        );
+        if (pulled.items.length) {
+          const outcome = reconcile(current.current, saved.current.shadow, pulled.items);
+          saved.current = { cursor: Math.max(saved.current.cursor, pulled.cursor), shadow: outcome.shadow };
+          if (outcome.accepted.length) {
+            current.current = applyRemote(current.current, outcome.accepted);
+            const accepted = outcome.accepted;
+            update((previous) => applyRemote(previous, accepted));
+          }
         }
+        if (pulled.items.length < PULL_PAGE || !(pulled.cursor > since)) break;
+        since = pulled.cursor;
       }
       primed.current = true;
       const { upserts, deletes } = pending(current.current, saved.current.shadow);
-      const outgoing = [...upserts, ...deletes];
-      for (let offset = 0; offset < outgoing.length; offset += 100) {
-        const batch = outgoing.slice(offset, offset + 100);
+      for (const batch of batches([...upserts, ...deletes])) {
         const result = await request<{ cursor: number }>("workspace", { items: batch });
         const shadow = { ...saved.current.shadow };
         for (const item of batch) {

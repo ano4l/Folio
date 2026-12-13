@@ -32,7 +32,9 @@ import {
 import { api } from "../../workspace/api";
 import { newId, sourcePages, type Highlight, type VaultDocument } from "../../workspace/models";
 import { download, pdfBlob, textPdf } from "../../workspace/exports";
+import { readerStartMode, shouldLoadOriginal, sniffKind } from "../../workspace/access";
 import { useApp } from "../state";
+import { cachedDocument, useOnline } from "../offline";
 import {
   Badge,
   Button,
@@ -70,7 +72,11 @@ export default function Reader({
   const router = useRouter();
   const doc = app.documents.find((item) => item.id === docId);
   const pages = useMemo(() => (doc ? sourcePages(doc) : []), [doc]);
-  const [mode, setMode] = useState<Mode>("original"),
+  const lowData = !!app.data.preferences.lowData;
+  const online = useOnline();
+  const [mode, setMode] = useState<Mode>(readerStartMode(lowData)),
+    [pickedPages, setPickedPages] = useState(false),
+    [fromDevice, setFromDevice] = useState(false),
     [source, setSource] = useState<Source | null>(null),
     [sourceError, setSourceError] = useState(""),
     [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
@@ -88,38 +94,93 @@ export default function Reader({
   const ready = doc?.status === "Ready";
   const { update, toast } = app;
 
+  // Low-data mode opens the text first and loads the original only when asked.
+  const loadOriginal = shouldLoadOriginal(lowData, "original", pickedPages);
+  const onlineNow = useRef(online);
+  onlineNow.current = online;
+  useEffect(() => {
+    setMode(readerStartMode(lowData));
+    setPickedPages(false);
+    // A different document starts again from the preferred view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId]);
+
   // The signed link is short-lived, so it is requested each time a document opens.
+  // The network is tried first; the copy saved on this device is the fallback.
   useEffect(() => {
     if (!doc) return;
-    let cancelled = false;
+    if (!loadOriginal) {
+      setSource(null);
+      setPdf(null);
+      return;
+    }
+    let cancelled = false,
+      objectUrl = "";
     setSource(null);
     setPdf(null);
+    setFromDevice(false);
     setSourceError("");
-    api<{ url: string }>("documents/source", { documentId: docId })
-      .then(async (result) => {
-        if (cancelled) return;
-        const path = new URL(result.url).pathname.toLowerCase();
-        const kind = path.endsWith(".pdf") ? "pdf" : /\.(png|jpe?g)$/.test(path) ? "image" : "other";
-        setSource({ url: result.url, kind });
-        if (kind === "other") setMode("text");
-        if (kind !== "pdf") return;
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-        const loaded = await pdfjs.getDocument({ url: result.url }).promise;
-        if (cancelled) void loaded.loadingTask.destroy();
-        else setPdf(loaded);
-      })
-      .catch((problem) => {
-        if (cancelled) return;
-        setSourceError(problem instanceof Error ? problem.message : "The original couldn't be loaded.");
-        setMode("text");
-      });
+    const openPdf = async (args: { url: string } | { data: Uint8Array }) => {
+      const pdfjs = await import("pdfjs-dist");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      const loaded = await pdfjs.getDocument(args).promise;
+      if (cancelled) void loaded.loadingTask.destroy();
+      else setPdf(loaded);
+    };
+    void (async () => {
+      let reason = "";
+      if (onlineNow.current) {
+        try {
+          const result = await api<{ url: string }>("documents/source", { documentId: docId });
+          if (cancelled) return;
+          const path = new URL(result.url).pathname.toLowerCase();
+          const kind = path.endsWith(".pdf") ? "pdf" : /\.(png|jpe?g)$/.test(path) ? "image" : "other";
+          if (kind === "other") {
+            setSource({ url: result.url, kind });
+            setMode("text");
+            return;
+          }
+          if (kind === "pdf") await openPdf({ url: result.url });
+          if (cancelled) return;
+          setSource({ url: result.url, kind });
+          return;
+        } catch (problem) {
+          reason = problem instanceof Error ? problem.message : "The original couldn't be loaded.";
+        }
+      }
+      if (cancelled) return;
+      const saved = await cachedDocument(docId);
+      if (cancelled) return;
+      if (saved) {
+        try {
+          const bytes = new Uint8Array(saved);
+          const kind = sniffKind(bytes);
+          if (kind === "pdf") await openPdf({ data: bytes });
+          else if (kind === "image") objectUrl = URL.createObjectURL(new Blob([saved]));
+          if (cancelled) return;
+          setSource({ url: objectUrl, kind });
+          if (kind === "other") setMode("text");
+          setFromDevice(true);
+          return;
+        } catch {
+          // Fall through to the plain message.
+        }
+      }
+      if (cancelled) return;
+      setSourceError(
+        onlineNow.current
+          ? `${reason || "The original couldn't be loaded."} It isn't saved on this device, so the text is shown instead.`
+          : "You're offline and the original pages aren't saved on this device. The text is shown instead. Download the course in Settings to read the pages offline.",
+      );
+      setMode("text");
+    })();
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
     // Only the identity matters: metadata edits shouldn't reload the file.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docId, !!doc]);
+  }, [docId, !!doc, loadOriginal]);
   useEffect(
     () => () => {
       void pdf?.loadingTask.destroy();
@@ -320,7 +381,10 @@ export default function Reader({
         <Segmented<Mode>
           label="View"
           value={mode}
-          onChange={setMode}
+          onChange={(next) => {
+            if (next === "original") setPickedPages(true);
+            setMode(next);
+          }}
           options={[
             { value: "original", label: "Pages" },
             { value: "text", label: "Text" },
@@ -583,7 +647,12 @@ export default function Reader({
           </div>
         ) : (
           <div className={cn("mx-auto max-w-3xl", compact ? "p-4" : "px-8 py-6")}>
-            {sourceError && mode === "original" && <Notice tone="amber">{sourceError}</Notice>}
+            {sourceError && <Notice tone="amber">{sourceError}</Notice>}
+            {lowData && !pickedPages && !sourceError && (
+              <p className="mb-4 text-sm text-ink-3">
+                Low-data mode is on, so the original pages are not loaded. Choose Pages to load them.
+              </p>
+            )}
             {source?.kind === "other" && (
               <p className="mb-4 text-sm text-ink-3">
                 Word layout isn&apos;t shown here. This is the readable text; open the original for the formatted file.
@@ -619,6 +688,7 @@ export default function Reader({
         <span className="truncate">
           {doc.type}
           {space ? ` · ${space.name}` : ""}
+          {fromDevice ? " · saved copy on this device" : ""}
         </span>
         {mode !== "summary" && (
           <span className="tabular-nums">

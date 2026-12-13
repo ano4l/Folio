@@ -6,7 +6,6 @@ import {
   BookOpen,
   Copy,
   Download,
-  Languages,
   Mic,
   MicOff,
   NotebookPen,
@@ -20,10 +19,11 @@ import {
 import { API_URL } from "../workspace/api";
 import { newId, type Citation, type Message } from "../workspace/models";
 import { download } from "../workspace/exports";
+import { BETA_NOTE, EXPLAIN_LANGUAGES, isBetaLanguage, normalizeLanguage, policyLine } from "../workspace/access";
 import { AnswerMarkdown } from "../workspace/AnswerMarkdown";
 import { useApp } from "./state";
 import { QuizRunner, QuizSetup } from "./quiz";
-import { Button, Confirm, IconButton, Menu, MenuItem, MenuLabel, Select, Spinner, cn } from "./ui";
+import { Button, Confirm, IconButton, Select, Spinner, cn } from "./ui";
 
 type StreamEvent = {
   type: "delta" | "replace" | "done" | "error";
@@ -40,7 +40,6 @@ type Recognition = {
   onerror: (() => void) | null;
   onend: (() => void) | null;
 };
-const LANGUAGES = ["English", "isiZulu", "isiXhosa", "Afrikaans", "Sesotho", "Setswana", "Sepedi", "Xitsonga", "Tshivenda", "siSwati", "isiNdebele"];
 const PROMPTS = [
   ["Explain simply", "Explain simply: the main ideas here"],
   ["Teach me step by step", "Teach step by step: the main concepts here"],
@@ -65,14 +64,19 @@ export default function Tutor() {
   const doc = app.documents.find((item) => item.id === documentId);
   const key = `${spaceId || "vault"}:${documentId || "all"}`;
   const messages = useMemo(() => app.data.chats[key] || [], [app.data.chats, key]);
-  const language = app.data.preferences.language || "English";
+  const language = normalizeLanguage(app.data.preferences.explainIn ?? app.data.preferences.language);
+  const policy = space?.shared?.policy;
+  const policyOff = policy === "off";
+  const policyText = policyLine(policy);
 
   const [input, setInput] = useState(""),
     [busy, setBusy] = useState<Record<string, boolean>>({}),
     [clear, setClear] = useState(false),
     [quizSetup, setQuizSetup] = useState(false),
     [quizId, setQuizId] = useState<string | null>(null),
-    [listening, setListening] = useState(false);
+    [listening, setListening] = useState(false),
+    [explained, setExplained] = useState<Record<string, string>>({}),
+    [rated, setRated] = useState<Record<string, "yes" | "no">>({});
   const controllers = useRef(new Map<string, { id: string; controller: AbortController }>()),
     recognition = useRef<Recognition | null>(null),
     log = useRef<HTMLDivElement>(null),
@@ -116,6 +120,7 @@ export default function Tutor() {
     async (question: string, target = { key, documentId }) => {
       const text = question.trim();
       if (!text || controllers.current.has(target.key)) return;
+      if (policyOff) return;
       const conversation = target.key,
         id = newId(),
         requestId = newId(),
@@ -142,6 +147,7 @@ export default function Tutor() {
         controllers.current.get(conversation)?.id === requestId && !controller.signal.aborted;
       let answer = "",
         done = false;
+      const asked = language;
       const handle = (line: string) => {
         if (!line.trim() || !live()) return;
         const event = JSON.parse(line) as StreamEvent;
@@ -170,13 +176,31 @@ export default function Tutor() {
           signal: controller.signal,
           headers: { "Content-Type": "application/json", "X-Requested-With": "FolioWeb" },
           body: JSON.stringify({
-            question: language === "English" ? text : `${text}\n\nAnswer in ${language}.`,
+            question: text,
             documentId: target.documentId,
+            // Without a chosen document the answer comes from this course only.
+            ...(space && !target.documentId && sources.length
+              ? { documentIds: sources.map((item) => item.id) }
+              : {}),
+            ...(space?.shared ? { courseId: space.shared.id } : {}),
+            ...(asked !== "English" ? { explainIn: asked } : {}),
             history,
           }),
         });
         if (!response.ok || !response.body) {
           const details = await response.json().catch(() => ({}));
+          if (response.status === 403 && details.code === "AI_POLICY_OFF" && space?.shared) {
+            const courseId = space.id;
+            update((previous) => ({
+              ...previous,
+              spaces: previous.spaces.map((item) =>
+                item.id === courseId && item.shared
+                  ? { ...item, shared: { ...item.shared, policy: "off" as const } }
+                  : item,
+              ),
+            }));
+            throw new Error(policyLine("off") || "The tutor is switched off for this course.");
+          }
           throw new Error(details.message || "The tutor couldn't answer just now.");
         }
         const reader = response.body.getReader(),
@@ -195,7 +219,10 @@ export default function Tutor() {
         }
         if (live() && (!done || !answer.trim()))
           throw new Error("The connection dropped before the answer finished. Try again.");
-        if (live()) record("Question answered", "AI Queries", doc?.title || "Library");
+        if (live()) {
+          record("Question answered", "AI Queries", doc?.title || "Library");
+          if (asked !== "English") setExplained((previous) => ({ ...previous, [id]: asked }));
+        }
       } catch (problem) {
         if (!live()) return;
         const message = problem instanceof Error ? problem.message : "The answer couldn't be completed.";
@@ -207,7 +234,7 @@ export default function Tutor() {
         }
       }
     },
-    [changeMessage, doc?.title, documentId, key, language, record, update],
+    [changeMessage, doc?.title, documentId, key, language, policyOff, record, sources, space, update],
   );
 
   // Questions sent from elsewhere (a selection in the reader, a practice prompt).
@@ -302,30 +329,7 @@ export default function Tutor() {
     <div className="flex h-full flex-col">
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line pr-2 pl-3">
         <Sparkles size={15} className="text-accent" />
-        <h2 className="flex-1 text-base font-semibold">Tutor</h2>
-        <Menu
-          trigger={
-            <IconButton label={`Answers in ${language}`}>
-              <Languages size={15} />
-            </IconButton>
-          }
-        >
-          <MenuLabel>Explain in</MenuLabel>
-          {LANGUAGES.map((item) => (
-            <MenuItem
-              key={item}
-              checked={item === language}
-              onSelect={() =>
-                update((previous) => ({
-                  ...previous,
-                  preferences: { ...previous.preferences, language: item },
-                }))
-              }
-            >
-              {item}
-            </MenuItem>
-          ))}
-        </Menu>
+        <h2 className="flex-1 font-display text-lg">Tutor</h2>
         <IconButton
           label="Export conversation"
           disabled={!messages.length}
@@ -360,7 +364,12 @@ export default function Tutor() {
           <PanelRightClose size={15} />
         </IconButton>
       </header>
-      <div className="border-b border-line px-3 py-2">
+      {policyText && (
+        <p className={cn("border-b border-line px-3 py-1.5 text-xs", policyOff ? "text-danger" : "text-ink-2")}>
+          {policyText}
+        </p>
+      )}
+      <div className="flex flex-col gap-2 border-b border-line px-3 py-2">
         <Select
           className="w-full"
           aria-label="Ask about"
@@ -374,6 +383,26 @@ export default function Tutor() {
             </option>
           ))}
         </Select>
+        <div>
+          <Select
+            className="w-full"
+            aria-label="Explain in"
+            value={language}
+            onChange={(event) =>
+              update((previous) => ({
+                ...previous,
+                preferences: { ...previous.preferences, explainIn: normalizeLanguage(event.target.value) },
+              }))
+            }
+          >
+            {EXPLAIN_LANGUAGES.map((item) => (
+              <option key={item} value={item}>
+                {item === "English" ? "Explain in English" : `Explain in ${item} (Beta)`}
+              </option>
+            ))}
+          </Select>
+          {isBetaLanguage(language) && <p className="mt-1 text-xs text-ink-3">{BETA_NOTE}</p>}
+        </div>
       </div>
       {quizId ? (
         <div className="scroll-area flex-1">
@@ -397,8 +426,9 @@ export default function Tutor() {
                     <button
                       key={label}
                       type="button"
+                      disabled={policyOff}
                       onClick={() => void send(prompt)}
-                      className="rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft"
+                      className="rounded-sm border border-line bg-surface px-2.5 py-2 text-left text-sm hover:border-accent hover:bg-accent-soft disabled:opacity-50"
                     >
                       {label}
                     </button>
@@ -462,6 +492,30 @@ export default function Tutor() {
                           </button>
                         ))}
                       </div>
+                    )}
+                    {explained[message.id] && !message.error && !message.cancelled && message.text && !(working && index === messages.length - 1) && (
+                      <p className="mt-2 flex items-center gap-2 text-xs text-ink-3">
+                        {rated[message.id] ? (
+                          "Thanks, noted."
+                        ) : (
+                          <>
+                            <span>Was this explanation clear?</span>
+                            {(["yes", "no"] as const).map((answer) => (
+                              <Button
+                                key={answer}
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setRated((previous) => ({ ...previous, [message.id]: answer }));
+                                  record("Language feedback", "AI Queries", `${explained[message.id]}: ${answer}`);
+                                }}
+                              >
+                                {answer === "yes" ? "Yes" : "No"}
+                              </Button>
+                            ))}
+                          </>
+                        )}
+                      </p>
                     )}
                     {message.text && !(working && index === messages.length - 1) && (
                       <div className="mt-1.5 flex items-center gap-0.5">
@@ -540,7 +594,7 @@ export default function Tutor() {
                   <button
                     key={label}
                     type="button"
-                    disabled={working}
+                    disabled={working || policyOff}
                     onClick={() => void send(input.trim() ? `${label}: ${input.trim()}` : prompt)}
                     className="h-6 shrink-0 rounded-full border border-line px-2 text-xs text-ink-2 hover:border-accent hover:text-accent disabled:opacity-50"
                   >
@@ -570,7 +624,10 @@ export default function Tutor() {
                   }
                 }}
                 aria-label="Your question"
-                placeholder={doc ? "Ask about this source" : "Ask about your material"}
+                disabled={policyOff}
+                placeholder={
+                  policyOff ? "The tutor is off for this course" : doc ? "Ask about this source" : "Ask about your material"
+                }
                 className="max-h-40 min-h-7 flex-1 resize-none bg-transparent px-2 py-1 text-base outline-none placeholder:text-ink-3"
               />
               <IconButton label={listening ? "Stop listening" : "Dictate"} onClick={voice} active={listening}>
@@ -584,7 +641,7 @@ export default function Tutor() {
                 <button
                   type="submit"
                   aria-label="Send"
-                  disabled={!input.trim()}
+                  disabled={policyOff || !input.trim()}
                   className="flex size-7 items-center justify-center rounded-sm bg-accent text-on-accent hover:bg-accent-hover disabled:opacity-40"
                 >
                   <ArrowUp size={15} />

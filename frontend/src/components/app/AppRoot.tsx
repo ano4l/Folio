@@ -24,18 +24,22 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
+/** The folio. mark: a folded page that reads as an F, with a copper turn-up. */
+export function Mark({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden className="shrink-0">
+      <path d="M7 17 17 7h20a5 5 0 0 1 5 5v7H23v12L7 43Z" fill="var(--accent)" />
+      <path d="M23 31v3a5 5 0 0 1-5 5h-5.7Z" fill="var(--copper)" />
+    </svg>
+  );
+}
+
 export function Wordmark({ size = 20 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <span
-        className="flex items-center justify-center rounded-sm bg-accent font-display text-on-accent"
-        style={{ width: size + 4, height: size + 4, fontSize: size * 0.72 }}
-        aria-hidden
-      >
-        F
-      </span>
-      <span className="font-display leading-none" style={{ fontSize: size }}>
-        Folio
+    <span className="inline-flex items-center gap-1.5 text-ink">
+      <Mark size={size * 1.05} />
+      <span className="font-display leading-none" style={{ fontSize: size * 1.3 }}>
+        folio.
       </span>
     </span>
   );
@@ -63,6 +67,13 @@ export default function AppRoot({ children }: { children: ReactNode }) {
       credentials: "include",
       headers: { "X-Requested-With": "FolioWeb" },
     }).catch(() => undefined);
+    // Pages saved for offline use belong to the signed-in person; downloaded
+    // course files stay until removed in Settings, as that page says.
+    if (typeof caches !== "undefined")
+      void caches
+        .keys()
+        .then((names) => Promise.all(names.filter((name) => name.startsWith("folio-pages-")).map((name) => caches.delete(name))))
+        .catch(() => undefined);
     setUser(null);
   }, []);
 
@@ -354,31 +365,35 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
           )}
         </div>
       </main>
-      <aside className="hidden border-l border-line bg-surface px-12 py-10 lg:flex lg:flex-col lg:justify-center">
-        <div className="mx-auto max-w-md">
-          <p className="font-display text-xl leading-tight">
-            Everything for a course, open side by side.
+      <aside className="side relative hidden overflow-hidden px-14 py-12 lg:flex lg:flex-col lg:justify-between">
+        <svg
+          viewBox="0 0 600 600"
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -right-40 w-[640px] opacity-70"
+          fill="none"
+        >
+          <ellipse cx="300" cy="300" rx="250" ry="120" stroke="var(--sage)" strokeWidth="1" transform="rotate(-24 300 300)" />
+          <ellipse cx="300" cy="300" rx="170" ry="80" stroke="var(--sage)" strokeWidth="1" opacity="0.6" transform="rotate(8 300 300)" />
+          <ellipse cx="300" cy="300" rx="210" ry="210" stroke="var(--copper)" strokeWidth="1" opacity="0.7" transform="rotate(40 300 300) scale(1 0.42)" style={{ transformOrigin: "300px 300px" }} />
+          <circle cx="252" cy="318" r="9" fill="var(--copper)" />
+          <circle cx="196" cy="214" r="5" fill="var(--accent)" />
+          <circle cx="470" cy="352" r="4" fill="var(--accent)" />
+        </svg>
+        <p className="eyebrow relative">A study workspace</p>
+        <div className="relative max-w-md">
+          <p className="font-display text-[52px] leading-[1.04]">
+            Don&rsquo;t just learn.
+            <br />
+            <em className="text-copper">Understand.</em>
           </p>
-          <ul className="mt-8 flex flex-col gap-6">
-            {(
-              [
-              [FileSearch, "Read the real document", "Highlight a passage and it links to your notes, with the page number kept."],
-              [NotebookPen, "Notes that know their sources", "Write in blocks. Drop in a passage, a flashcard or a practice question."],
-              [BookOpenCheck, "A tutor that cites the page", "Ask about what's open. Practise weak topics until they stop being weak."],
-              ] as [LucideIcon, string, string][]
-            ).map(([Icon, title, body]) => (
-              <li key={title} className="flex gap-3">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-sm bg-accent-soft text-accent">
-                  <Icon size={16} />
-                </span>
-                <div>
-                  <h2 className="text-base font-semibold">{title}</h2>
-                  <p className="mt-0.5 text-base text-ink-2">{body}</p>
-                </div>
-              </li>
-            ))}
+          <span className="mt-7 block h-px w-14 bg-copper" />
+          <ul className="mt-7 flex flex-col gap-3 text-base text-ink-2">
+            <li>Read the real document and keep the page with every note.</li>
+            <li>A tutor that answers from your course and cites the page.</li>
+            <li>Practice that finds what you have not understood yet.</li>
           </ul>
         </div>
+        <p className="eyebrow relative">Born in Africa. Built for the curious.</p>
       </aside>
     </div>
   );

@@ -10,6 +10,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronRight,
@@ -35,7 +36,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { dueCards, today } from "../workspace/models";
+import { dueCards, shiftDate, today } from "../workspace/models";
 import { spaceColor } from "../workspace/study";
 import { DOC_DRAG, useApp } from "./state";
 import { Wordmark } from "./AppRoot";
@@ -52,6 +53,7 @@ import {
   cn,
 } from "./ui";
 import { useTheme } from "./theme";
+import { OfflineBar, RegisterWorker } from "./offline";
 
 const Tutor = dynamic(() => import("./Tutor"), { ssr: false, loading: () => <PaneLoading /> });
 const Reader = dynamic(() => import("./views/Reader"), { ssr: false, loading: () => <PaneLoading /> });
@@ -125,6 +127,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         <TopBar />
         <div className="flex min-h-0 flex-1">
           <main id="main" className="scroll-area min-w-0 flex-1 lg:min-w-[440px]">
+            <RegisterWorker />
+            <OfflineBar />
             {children}
           </main>
           {app.peek && (
@@ -155,7 +159,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             <Upload size={22} className="mx-auto text-accent" />
             <p className="mt-2 text-md font-semibold">
               Drop to add to{" "}
-              {spaceId ? app.data.spaces.find((space) => space.id === spaceId)?.name || "this space" : "your library"}
+              {spaceId ? app.data.spaces.find((space) => space.id === spaceId)?.name || "this course" : "your library"}
             </p>
             <p className="mt-1 text-sm text-ink-2">PDF, Word or image, up to 20 MB each</p>
           </div>
@@ -255,6 +259,10 @@ function Sidebar() {
   const filed = new Set(app.data.spaces.flatMap((space) => space.documentIds));
   const unfiled = app.documents.filter((doc) => !filed.has(doc.id)).length;
   const urgent = app.data.tasks.filter((task) => !task.completed && task.due <= today()).length;
+  const soon = shiftDate(today(), 7);
+  const closing = app.data.applications.filter(
+    (item) => ["saved", "applying"].includes(item.status) && !!item.closing && item.closing >= today() && item.closing <= soon,
+  ).length;
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   const item = (href: string, label: string, Icon: typeof Inbox, count?: number, tone?: "amber") => (
@@ -262,7 +270,7 @@ function Sidebar() {
       href={href}
       aria-current={active(href) ? "page" : undefined}
       className={cn(
-        "flex h-8 items-center gap-2 rounded-sm px-2 text-base transition-colors",
+        "flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-base transition-colors",
         active(href) ? "bg-selected font-medium text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
       )}
     >
@@ -286,13 +294,13 @@ function Sidebar() {
       )}
       <aside
         className={cn(
-          "flex w-60 shrink-0 flex-col border-r border-line bg-subtle/60 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:bg-surface max-md:shadow-pop max-md:transition-transform",
+          "side flex w-60 shrink-0 flex-col max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:shadow-pop max-md:transition-transform",
           !app.sidebarOpen && "max-md:-translate-x-full",
         )}
       >
-        <div className="flex h-11 items-center justify-between px-3">
+        <div className="flex h-14 items-center justify-between px-4">
           <Link href="/today" aria-label="Folio home">
-            <Wordmark size={18} />
+            <Wordmark size={19} />
           </Link>
           <IconButton label="Close menu" className="md:hidden" onClick={() => app.setSidebarOpen(false)}>
             <X size={16} />
@@ -304,10 +312,11 @@ function Sidebar() {
             {item("/inbox", "Inbox", Inbox, unfiled)}
             {item("/library", "Library", Library)}
             {item("/planner", "Planner", CalendarDays, urgent, "amber")}
+            {item("/applications", "Applications", BriefcaseBusiness, closing, "amber")}
           </div>
           <div className="mt-5 mb-1 flex h-7 items-center justify-between pr-0.5 pl-2">
-            <span className="text-xs font-medium text-ink-3">Spaces</span>
-            <IconButton label="New space" onClick={() => app.setDialog({ type: "space" })}>
+            <span className="eyebrow">Courses</span>
+            <IconButton label="New course" onClick={() => app.setDialog({ type: "space" })}>
               <Plus size={15} />
             </IconButton>
           </div>
@@ -410,7 +419,7 @@ function Sidebar() {
                 onClick={() => app.setDialog({ type: "space" })}
                 className="rounded-sm border border-dashed border-line-strong px-3 py-3 text-left text-sm text-ink-2 hover:border-accent hover:text-ink"
               >
-                <span className="font-medium text-ink">Create your first space</span>
+                <span className="font-medium text-ink">Add your first course</span>
                 <br />
                 One per course, with its sources, notes and practice.
               </button>

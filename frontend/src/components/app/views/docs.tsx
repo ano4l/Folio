@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { api } from "../../workspace/api";
 import { sourcePages, type VaultDocument } from "../../workspace/models";
+import { showThumbnails } from "../../workspace/access";
 import { spaceColor } from "../../workspace/study";
 import { DOC_DRAG, useApp } from "../state";
 import {
@@ -75,9 +76,10 @@ async function renderThumb(id: string): Promise<string | null> {
   return canvas.toDataURL("image/jpeg", 0.78);
 }
 
-function useThumb(doc: VaultDocument, holder: React.RefObject<HTMLElement | null>) {
+function useThumb(doc: VaultDocument, holder: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [image, setImage] = useState<string | null>(thumbs.get(doc.id) ?? null);
   useEffect(() => {
+    if (!enabled) return;
     if (thumbs.has(doc.id)) {
       setImage(thumbs.get(doc.id) ?? null);
       return;
@@ -104,8 +106,8 @@ function useThumb(doc: VaultDocument, holder: React.RefObject<HTMLElement | null
       cancelled = true;
       observer.disconnect();
     };
-  }, [doc.id, doc.status, holder]);
-  return image;
+  }, [doc.id, doc.status, holder, enabled]);
+  return enabled ? image : null;
 }
 
 const kindIcon = (doc: VaultDocument) => {
@@ -114,8 +116,11 @@ const kindIcon = (doc: VaultDocument) => {
 };
 
 export function Thumb({ doc }: { doc: VaultDocument }) {
+  const app = useApp();
   const holder = useRef<HTMLDivElement>(null);
-  const image = useThumb(doc, holder);
+  const thumbnails = showThumbnails(app.data.preferences.lowData);
+  const image = useThumb(doc, holder, thumbnails);
+  const Icon = kindIcon(doc);
   const preview = useMemo(
     () =>
       sourcePages(doc)
@@ -130,6 +135,10 @@ export function Thumb({ doc }: { doc: VaultDocument }) {
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt="" className="size-full object-cover object-top" />
+      ) : !thumbnails && doc.status === "Ready" ? (
+        <div className="flex size-full items-center justify-center text-ink-3">
+          <Icon size={28} aria-hidden />
+        </div>
       ) : doc.status !== "Ready" ? (
         <div className="flex size-full flex-col items-center justify-center gap-2 text-ink-3">
           {/fail|error/i.test(doc.status) ? <CircleAlert size={18} className="text-amber" /> : <Spinner />}
@@ -446,12 +455,14 @@ export function DocBrowser({
 
 export function Page({
   title,
+  eyebrow,
   subtitle,
   actions,
   children,
   wide,
 }: {
   title: ReactNode;
+  eyebrow?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -461,7 +472,8 @@ export function Page({
     <div className={cn("mx-auto w-full px-4 py-6 sm:px-8", wide ? "max-w-[1400px]" : "max-w-5xl")}>
       <header className="mb-5 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+          {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
+          <h1 className="font-display text-xl">{title}</h1>
           {subtitle && <p className="mt-0.5 text-base text-ink-2">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

@@ -30,7 +30,7 @@ export default function Inbox() {
   return (
     <Page
       title="Inbox"
-      subtitle="New documents land here until you file them in a space."
+      subtitle="New documents land here until you file them in a course."
       actions={
         <Button variant="primary" onClick={() => app.setDialog({ type: "upload" })}>
           <Upload size={15} />
@@ -75,7 +75,7 @@ export default function Inbox() {
                         </Select>
                       ) : (
                         <Button size="sm" onClick={() => app.setDialog({ type: "space" })}>
-                          New space
+                          New course
                         </Button>
                       )
                     }

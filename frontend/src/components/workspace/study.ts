@@ -1,4 +1,11 @@
 import {
+  createEmptyCard,
+  fsrs,
+  State,
+  type Card as FsrsCard,
+  type Grade,
+} from "ts-fsrs";
+import {
   sourcePages,
   today,
   type Card,
@@ -20,50 +27,103 @@ export const ratingLabels: Record<Rating, string> = {
 };
 const DAY = 86400000;
 const MAX_INTERVAL = 180;
+/** A forgotten card comes back after this long, whatever its history. */
+const RELEARN_MS = 600000;
+
+// FSRS with its default weights and 90% desired retention. Fuzz is off so the
+// same review always gives the same date on every device. Learning steps are
+// off: every rating except "Again" schedules in whole days, and "Again" uses
+// the short relearning delay above.
+const scheduler = fsrs({
+  request_retention: 0.9,
+  maximum_interval: MAX_INTERVAL,
+  enable_fuzz: false,
+  enable_short_term: false,
+});
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(high, Math.max(low, value));
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+const positive = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
 
 /**
- * Spaced repetition with a per-card ease factor (SM-2 family). A forgotten
- * card returns in ten minutes and becomes harder; each successful recall
- * multiplies the gap by the card's ease.
+ * The FSRS memory state of a card. A card reviewed before FSRS was adopted has
+ * no stored state, so one is inferred: stability is the interval it had earned
+ * (FSRS defines stability as the gap that gives 90% recall) and difficulty
+ * comes from its old ease factor.
+ */
+function memoryOf(card: Card, now: Date): FsrsCard {
+  const fresh = createEmptyCard(now),
+    stored = positive(card.stability) && positive(card.difficulty);
+  if (!stored && !card.reviews && !card.intervalDays) return fresh;
+  const at = now.getTime(),
+    interval = Math.max(0, card.intervalDays || 0),
+    due = Date.parse(card.dueAt);
+  let last = stored && card.lastReviewAt ? Date.parse(card.lastReviewAt) : NaN;
+  if (!Number.isFinite(last))
+    last = Number.isFinite(due)
+      ? due - (interval ? interval * DAY : RELEARN_MS)
+      : at - interval * DAY;
+  return {
+    ...fresh,
+    state: State.Review,
+    stability: stored ? clamp(card.stability!, 0.01, 36500) : Math.max(1, interval),
+    difficulty: stored
+      ? clamp(card.difficulty!, 1, 10)
+      : clamp(5 + (2.5 - (card.ease ?? 2.5)) * 4, 1, 10),
+    // A clock that ran ahead on another device must not make time go backwards.
+    last_review: new Date(Math.min(last, at)),
+    due: Number.isFinite(due) ? new Date(due) : now,
+    scheduled_days: interval,
+    reps: card.reviews || 0,
+    lapses: card.lapses || 0,
+  };
+}
+
+/**
+ * Spaced repetition with FSRS. Each card carries a stability (how long the
+ * memory lasts) and a difficulty; a review updates both and the next date is
+ * the point where recall is expected to fall to 90%. A forgotten card returns
+ * in ten minutes and its stability collapses.
  */
 export function scheduleCard(
   card: Card,
   rating: Rating,
   now = new Date(),
 ): Card {
-  const ease = card.ease ?? 2.5,
-    previous = card.intervalDays || 0;
-  let nextEase = ease,
-    interval = 0;
-  if (rating === 1) {
-    nextEase = Math.max(1.3, ease - 0.2);
-  } else if (rating === 2) {
-    nextEase = Math.max(1.3, ease - 0.15);
-    interval = Math.max(1, Math.round(previous * 1.2));
-  } else if (rating === 3) {
-    interval = previous < 1 ? 1 : previous < 3 ? 3 : Math.round(previous * ease);
-  } else {
-    nextEase = Math.min(3, ease + 0.15);
-    interval = previous < 1 ? 3 : Math.round(previous * ease * 1.3);
-  }
-  interval = Math.min(MAX_INTERVAL, interval);
+  const next = scheduler.next(memoryOf(card, now), now, rating as Grade).card;
+  const interval =
+    rating === 1 ? 0 : clamp(Math.round(next.scheduled_days), 1, MAX_INTERVAL);
   return {
     ...card,
-    ease: Math.round(nextEase * 100) / 100,
+    stability: round4(next.stability),
+    difficulty: round4(next.difficulty),
+    lastReviewAt: now.toISOString(),
     intervalDays: interval,
     lapses: (card.lapses || 0) + (rating === 1 ? 1 : 0),
-    reviews: card.reviews + 1,
+    reviews: (card.reviews || 0) + 1,
     dueAt: new Date(
-      now.getTime() + (rating === 1 ? 600000 : interval * DAY),
+      now.getTime() + (rating === 1 ? RELEARN_MS : interval * DAY),
     ).toISOString(),
   };
 }
 
 /** What the rating buttons will do, shown before the student chooses. */
-export function previewInterval(card: Card, rating: Rating) {
+export function previewInterval(card: Card, rating: Rating, now = new Date()) {
   if (rating === 1) return "10 min";
-  const days = scheduleCard(card, rating).intervalDays;
+  const days = scheduleCard(card, rating, now).intervalDays;
   return days >= 30 ? `${Math.round(days / 30)} mo` : `${days} d`;
+}
+
+/**
+ * The chance, 0 to 1, that the card would be recalled at `now`. A card that
+ * has never been reviewed has no memory to measure and returns 0.
+ */
+export function retrievability(card: Card, now = new Date()): number {
+  const memory = memoryOf(card, now);
+  if (memory.state === State.New || !memory.last_review) return 0;
+  const days = Math.max(0, (now.getTime() - memory.last_review.getTime()) / DAY);
+  return clamp(scheduler.forgetting_curve(days, memory.stability), 0, 1);
 }
 
 export type CardStage = "new" | "learning" | "review";

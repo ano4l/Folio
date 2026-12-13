@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BriefcaseBusiness,
   CalendarClock,
   CircleAlert,
   FileText,
@@ -25,6 +26,15 @@ import {
   topicMastery,
   weekStats,
 } from "../../workspace/study";
+import { applicationNudges } from "../../workspace/applications";
+import {
+  courseConcepts,
+  courseReadiness,
+  evidence,
+  masteryFor,
+  sessionDoneToday,
+  todaysSession,
+} from "../../workspace/learning";
 import { sampleText, sampleTitle } from "../../workspace/sample";
 import { textPdf } from "../../workspace/exports";
 import { useApp } from "../state";
@@ -97,10 +107,14 @@ export default function Today() {
           notes: data.notes.filter((note) => note.spaceId === space.id).length,
           due: dueCards(data.cards.filter((card) => card.spaceId === space.id)).length,
           score: overallMastery(quizzes),
+          readiness: (() => {
+            const concepts = courseConcepts(space, docs);
+            return courseReadiness(masteryFor(concepts, evidence(data, space, concepts)));
+          })(),
           weakest,
         };
       }),
-    [data.spaces, data.notes, data.cards, data.quizzes, documents],
+    [data, documents],
   );
   const open = data.tasks.filter((task) => !task.completed).sort((a, b) => a.due.localeCompare(b.due));
   const urgent = open.filter((task) => task.due <= now);
@@ -109,6 +123,13 @@ export default function Today() {
     .filter(({ space }) => space.examDate && daysUntil(space.examDate) >= 0 && daysUntil(space.examDate) <= 30)
     .sort((a, b) => a.space.examDate!.localeCompare(b.space.examDate!));
   const attention = documents.filter((doc) => /fail|error/i.test(doc.status));
+  const nudges = useMemo(() => applicationNudges(data.applications || []).slice(0, 3), [data.applications]);
+  const session = useMemo(
+    () => todaysSession(data, documents),
+    [data, documents],
+  );
+  const sessionSpace = session && data.spaces.find((space) => space.id === session.spaceId);
+  const sessionDone = session ? sessionDoneToday(data, session.spaceId) : false;
   const stats = weekStats(data);
   const recents = data.recents
     .map((recent) =>
@@ -144,13 +165,17 @@ export default function Today() {
     );
 
   const queueEmpty =
-    !urgent.length && !spaces.some((item) => item.due || item.weakest) && !exams.length && !attention.length;
+    !urgent.length &&
+    !nudges.length &&
+    !spaces.some((item) => item.due || item.weakest) &&
+    !exams.length &&
+    !attention.length;
 
   return (
     <Page
       wide
-      title="Today"
-      subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+      eyebrow={new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+      title="Your study workspace"
       actions={
         <>
           <Button onClick={() => app.setDialog({ type: "task" })}>
@@ -166,6 +191,23 @@ export default function Today() {
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-6">
+          {session && sessionSpace && (
+            <section className="side flex flex-wrap items-center gap-x-6 gap-y-4 rounded-lg bg-side px-5 py-5 text-ink">
+              <div className="min-w-0 flex-1 basis-72">
+                <p className="eyebrow">
+                  {sessionDone ? "Done for today" : `Today's session · ${session.minutes} min`}
+                </p>
+                <h2 className="mt-1.5 font-display text-xl">{sessionSpace.name}</h2>
+                <p className="mt-1 max-w-[60ch] text-base text-ink-2">
+                  {sessionDone ? "You finished a session for this course today. Another one is optional." : session.reason}
+                </p>
+              </div>
+              <Button variant="primary" onClick={() => router.push(`/session?space=${session.spaceId}`)}>
+                {sessionDone ? "Study again" : "Start session"}
+                <ArrowRight size={15} />
+              </Button>
+            </section>
+          )}
           <section>
             <SectionTitle>Up next</SectionTitle>
             <Card>
@@ -186,6 +228,20 @@ export default function Today() {
                 </div>
               ) : (
                 <ul>
+                  {nudges.map((nudge) => (
+                    <QueueRow
+                      key={`application:${nudge.applicationId}:${nudge.kind}`}
+                      tone="amber"
+                      icon={<BriefcaseBusiness size={15} />}
+                      title={nudge.text}
+                      detail="Application"
+                      action={
+                        <Button size="sm" onClick={() => router.push(`/applications?open=${nudge.applicationId}`)}>
+                          Open
+                        </Button>
+                      }
+                    />
+                  ))}
                   {urgent.map((task) => (
                     <QueueRow
                       key={task.id}
@@ -326,15 +382,15 @@ export default function Today() {
               action={
                 <Button size="sm" variant="ghost" onClick={() => app.setDialog({ type: "space" })}>
                   <Plus size={14} />
-                  New space
+                  New course
                 </Button>
               }
             >
-              Spaces
+              Courses
             </SectionTitle>
             {spaces.length ? (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-                {spaces.map(({ space, color, docs, notes, due, score }) => (
+                {spaces.map(({ space, color, docs, notes, due, readiness }) => (
                   <Link
                     key={space.id}
                     href={`/s/${space.id}`}
@@ -342,16 +398,23 @@ export default function Today() {
                   >
                     <span className="flex items-center gap-2">
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
-                      <span className="truncate font-display text-md">{space.name}</span>
+                      <span className="truncate font-display text-lg">{space.name}</span>
                     </span>
                     <span className="mt-1 text-sm text-ink-2">
                       {plural(docs.length, "source")} · {plural(notes, "note")}
                       {due ? ` · ${due} due` : ""}
                     </span>
                     <span className="mt-4 flex items-center gap-2">
-                      <Meter value={score ?? 0} className="flex-1" />
-                      <span className="w-16 text-right text-xs text-ink-3 tabular-nums">
-                        {score === null ? "No practice" : `${score}%`}
+                      <Meter
+                        value={readiness.total ? Math.round((readiness.secure / readiness.total) * 100) : 0}
+                        className="flex-1"
+                      />
+                      <span className="shrink-0 text-right text-xs text-ink-3 tabular-nums">
+                        {!readiness.total
+                          ? "No concepts yet"
+                          : readiness.assessed
+                            ? `${readiness.secure} of ${readiness.total} secure`
+                            : "No practice yet"}
                       </span>
                     </span>
                     {space.examDate && daysUntil(space.examDate) >= 0 && (
@@ -368,7 +431,7 @@ export default function Today() {
                 onClick={() => app.setDialog({ type: "space" })}
                 className="w-full rounded-md border border-dashed border-line-strong px-4 py-6 text-left hover:border-accent"
               >
-                <span className="text-base font-medium">Create a space for a course</span>
+                <span className="text-base font-medium">Add a course</span>
                 <span className="block text-sm text-ink-2">
                   It keeps that course&apos;s sources, notes, cards and practice together.
                 </span>

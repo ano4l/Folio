@@ -1,14 +1,16 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import type { Space, VaultDocument } from "../../workspace/models";
 import { Download, Fingerprint, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { emptyWorkspace } from "../../workspace/models";
+import { BETA_NOTE, EXPLAIN_LANGUAGES, formatMB, isBetaLanguage, normalizeLanguage } from "../../workspace/access";
+import { cacheAvailable, downloadCourse, removeCourseDownload, useCourseDownload, useStorageEstimate } from "../offline";
 import { activityCsv, download } from "../../workspace/exports";
 import { useApp } from "../state";
 import { useTheme, type Theme } from "../theme";
-import { Button, Card, Dialog, Field, Input, Segmented, Select } from "../ui";
+import { Button, Card, Dialog, Field, Input, Notice, Segmented, Select } from "../ui";
 import { Page } from "./docs";
 
-const LANGUAGES = ["English", "isiZulu", "isiXhosa", "Afrikaans", "Sesotho", "Setswana", "Sepedi", "Xitsonga", "Tshivenda", "siSwati", "isiNdebele"];
 
 function Row({ title, detail, children }: { title: string; detail?: ReactNode; children?: ReactNode }) {
   return (
@@ -22,6 +24,70 @@ function Row({ title, detail, children }: { title: string; detail?: ReactNode; c
   );
 }
 
+function CourseDownloadRow({
+  space,
+  documents,
+  onChange,
+}: {
+  space: Space;
+  documents: VaultDocument[];
+  onChange: () => void;
+}) {
+  const app = useApp();
+  const state = useCourseDownload(space);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null),
+    [note, setNote] = useState("");
+  const missing = documents.filter((doc) => doc.status === "Ready").length;
+  const run = async () => {
+    setNote("");
+    try {
+      const result = await downloadCourse(space, documents, (p) => setProgress({ done: p.done, total: p.total }));
+      setNote(
+        result.failed
+          ? `${result.failed} file${result.failed === 1 ? "" : "s"} couldn't be saved. Try again when the connection is steadier.`
+          : "Saved on this device.",
+      );
+      app.log("Course downloaded", "Document", space.name);
+    } catch (problem) {
+      setNote(problem instanceof Error ? problem.message : "The download didn't finish.");
+    } finally {
+      setProgress(null);
+      onChange();
+    }
+  };
+  return (
+    <Row
+      title={space.name}
+      detail={
+        progress
+          ? `Saving file ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`
+          : state.saved
+            ? `${state.saved} of ${state.total} files saved, ${formatMB(state.bytes)}${note ? `. ${note}` : ""}`
+            : note || (missing ? `${missing} file${missing === 1 ? "" : "s"} to download` : "No documents in this course")
+      }
+    >
+      <Button size="sm" busy={!!progress} disabled={!documents.length || !cacheAvailable()} onClick={() => void run()}>
+        {state.saved && state.saved < state.total ? "Download the rest" : "Download"}
+      </Button>
+      {state.saved > 0 && (
+        <Button
+          size="sm"
+          className="text-danger"
+          disabled={!!progress}
+          onClick={() => {
+            void removeCourseDownload(space).then(() => {
+              setNote("");
+              onChange();
+            });
+          }}
+        >
+          Remove
+        </Button>
+      )}
+    </Row>
+  );
+}
+
 export default function Settings() {
   const app = useApp();
   const { theme, setTheme } = useTheme();
@@ -29,6 +95,10 @@ export default function Settings() {
     [typed, setTyped] = useState(""),
     [showAll, setShowAll] = useState(false);
   const { sync } = app;
+  const [tick, setTick] = useState(0);
+  const estimate = useStorageEstimate(tick);
+  const lowData = !!app.data.preferences.lowData;
+  const language = normalizeLanguage(app.data.preferences.explainIn ?? app.data.preferences.language);
   const syncText = {
     starting: "Connecting to your account.",
     syncing: "Syncing now.",
@@ -86,22 +156,78 @@ export default function Settings() {
                 ]}
               />
             </Row>
-            <Row title="Tutor language" detail="Explanations are written in this language. Quotes stay as they appear in the source.">
+            <Row
+              title="Explain in my language (beta)"
+              detail={isBetaLanguage(language) ? BETA_NOTE : "The tutor explains in this language. Course terms stay in English."}
+            >
               <Select
-                aria-label="Tutor language"
-                value={app.data.preferences.language || "English"}
+                aria-label="Explain in"
+                value={language}
                 onChange={(event) =>
                   app.update((previous) => ({
                     ...previous,
-                    preferences: { ...previous.preferences, language: event.target.value },
+                    preferences: { ...previous.preferences, explainIn: normalizeLanguage(event.target.value) },
                   }))
                 }
               >
-                {LANGUAGES.map((language) => (
-                  <option key={language}>{language}</option>
+                {EXPLAIN_LANGUAGES.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                    {item === "English" ? "" : " (Beta)"}
+                  </option>
                 ))}
               </Select>
             </Row>
+          </Card>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-ink-2">Data and offline</h2>
+          <Card className="divide-y divide-line">
+            <Row
+              title="Low-data mode"
+              detail="Skips document previews, opens documents as text, and loads the original pages only when you choose Pages. Nothing is downloaded automatically."
+            >
+              <Segmented<"on" | "off">
+                label="Low-data mode"
+                value={lowData ? "on" : "off"}
+                onChange={(value) =>
+                  app.update((previous) => ({
+                    ...previous,
+                    preferences: { ...previous.preferences, lowData: value === "on" },
+                  }))
+                }
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "on", label: "On" },
+                ]}
+              />
+            </Row>
+            <Row
+              title="Used on this device"
+              detail={
+                estimate
+                  ? `${formatMB(estimate.usage)}${estimate.quota ? ` of about ${formatMB(estimate.quota)} available to Folio` : ""}. This includes study data, saved pages and downloaded files.`
+                  : "This browser doesn't report how much space Folio uses."
+              }
+            />
+            {!cacheAvailable() && (
+              <div className="px-4 py-3">
+                <Notice tone="amber">This browser can&apos;t save files for offline use.</Notice>
+              </div>
+            )}
+            {app.data.spaces.length ? (
+              app.data.spaces.map((space) => (
+                <CourseDownloadRow
+                  key={space.id}
+                  space={space}
+                  documents={app.documents.filter((doc) => space.documentIds.includes(doc.id))}
+                  onChange={() => setTick((value) => value + 1)}
+                />
+              ))
+            ) : (
+              <p className="px-4 py-3 text-sm text-ink-2">Courses you add appear here, so you can save their files for offline reading.</p>
+            )}
           </Card>
         </section>
 
@@ -118,11 +244,11 @@ export default function Settings() {
             </Row>
             <Row
               title="Where things are kept"
-              detail="Documents are stored privately in your account. Study data is also kept encrypted in this browser so the app opens instantly and works through a dropped connection."
+              detail="Documents are stored privately in your account. Study data is also kept encrypted in this browser so the app opens instantly and works through a dropped connection. Files you download for offline reading are stored on this device outside the encrypted study data; remove them above, or sign out on a shared device."
             />
             <Row
               title="Delete study data"
-              detail="Removes every space, note, card, quiz, conversation, highlight and task. Documents stay in your library."
+              detail="Removes every course, note, card, quiz, conversation, highlight and task. Documents stay in your library."
             >
               <Button className="text-danger" onClick={() => setWipe(true)}>
                 Delete
@@ -199,7 +325,7 @@ export default function Settings() {
       >
         <div className="flex flex-col gap-3 text-base text-ink-2">
           <p>
-            This removes your spaces, notes, cards, quizzes, conversations, highlights and tasks from this device
+            This removes your courses, notes, cards, quizzes, conversations, highlights and tasks from this device
             {sync.status === "unavailable" ? "." : " and from your account, so they disappear on your other devices too."}{" "}
             It can&apos;t be undone. Documents in your library are not affected.
           </p>

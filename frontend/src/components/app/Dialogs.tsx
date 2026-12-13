@@ -131,7 +131,7 @@ function UploadDialog({ spaceId, initial, onClose }: { spaceId?: string; initial
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Space">
+          <Field label="Course">
             <Select value={space} onChange={(event) => setSpace(event.target.value)}>
               <option value="">Inbox (file later)</option>
               {app.data.spaces.map((item) => (
@@ -182,13 +182,13 @@ function SpaceDialog({ space, onClose }: { space?: Space; onClose: () => void })
     <Dialog
       open
       onClose={onClose}
-      title={space ? "Edit space" : "New space"}
-      description={space ? undefined : "One space per course or subject."}
+      title={space ? "Edit course" : "New course"}
+      description={space ? undefined : "One per module, with its sources, notes and practice."}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" disabled={!name.trim() || duplicate} onClick={save}>
-            {space ? "Save" : "Create space"}
+            {space ? "Save" : "Create course"}
           </Button>
         </>
       }
@@ -200,7 +200,7 @@ function SpaceDialog({ space, onClose }: { space?: Space; onClose: () => void })
           save();
         }}
       >
-        <Field label="Name" hint={duplicate ? "You already have a space with this name." : undefined}>
+        <Field label="Name" hint={duplicate ? "You already have a course with this name." : undefined}>
           <Input autoFocus value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="Database Systems 2" />
         </Field>
         <div className="flex flex-col gap-1.5">
@@ -343,7 +343,7 @@ function TaskDialog({
               <option>Low</option>
             </Select>
           </Field>
-          <Field label="Space">
+          <Field label="Course">
             <Select value={space} onChange={(event) => setSpace(event.target.value)}>
               <option value="">None</option>
               {app.data.spaces.map((item) => (
@@ -447,7 +447,7 @@ function DocumentDialog({ doc, onClose }: { doc: VaultDocument; onClose: () => v
         </Field>
         {app.data.spaces.length > 0 && (
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-ink-2">Spaces</legend>
+            <legend className="mb-1.5 text-sm font-medium text-ink-2">Courses</legend>
             <div className="scroll-area max-h-44 rounded-sm border border-line">
               {app.data.spaces.map((space, index) => (
                 <label key={space.id} className="flex h-9 cursor-pointer items-center gap-2.5 border-b border-line px-3 last:border-b-0 hover:bg-hover">
@@ -606,7 +606,7 @@ function DeleteSpace({ space, onClose }: { space: Space; onClose: () => void }) 
       open
       onClose={onClose}
       title={`Delete ${space.name}?`}
-      action="Delete space"
+      action="Delete course"
       onConfirm={() => {
         const snapshot = app.data;
         app.update((previous) => ({

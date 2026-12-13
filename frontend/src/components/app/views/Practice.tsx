@@ -23,8 +23,9 @@ import {
   scheduleCard,
   type Rating,
 } from "../../workspace/study";
+import { recordAttempt, reviewRef } from "../../workspace/learning";
 import { useApp, useSpace } from "../state";
-import { QuizRunner, QuizSetup, cardFromQuestion } from "../quiz";
+import { QuizRunner, QuizSetup, cardFromQuestion, conceptForCard, useCourseConcepts } from "../quiz";
 import {
   Button,
   Card,
@@ -412,29 +413,63 @@ function CardEditor({ spaceId, card, onClose }: { spaceId: string; card: StudyCa
   );
 }
 
-function Review({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
+export type ReviewTally = { done: number; recalled: number };
+
+/**
+ * Reviews cards one at a time. With `cardIds` it reviews exactly those cards
+ * (a study session); otherwise every card that is due. Each rating is saved
+ * with the review and, when the card maps to a concept, as one attempt whose
+ * `ref` names that review, so it is never counted twice.
+ */
+export function Review({
+  spaceId,
+  cardIds,
+  onDone,
+  doneLabel = "Done",
+  endLabel = "End session",
+}: {
+  spaceId: string;
+  cardIds?: string[];
+  onDone: (tally: ReviewTally) => void;
+  doneLabel?: string;
+  endLabel?: string;
+}) {
   const app = useApp();
   const { cards } = useSpace(spaceId);
+  const concepts = useCourseConcepts(spaceId);
   // The queue is fixed when the session starts; a forgotten card returns once at the end.
-  const [queue, setQueue] = useState<string[]>(() => dueCards(cards).map((card) => card.id)),
+  const [queue, setQueue] = useState<string[]>(() =>
+      cardIds ? cardIds.filter((id) => cards.some((card) => card.id === id)) : dueCards(cards).map((card) => card.id),
+    ),
     [position, setPosition] = useState(0),
     [shown, setShown] = useState(false),
-    [tally, setTally] = useState({ done: 0, recalled: 0 });
+    [tally, setTally] = useState<ReviewTally>({ done: 0, recalled: 0 });
   const repeated = useRef(new Set<string>());
   const card = cards.find((item) => item.id === queue[position]);
+  const concept = card ? conceptForCard(concepts, card) : null;
   const { update } = app;
 
   const rate = useCallback(
     (rating: Rating) => {
       if (!card) return;
-      update((previous) => ({
-        ...previous,
-        cards: previous.cards.map((item) => (item.id === card.id ? scheduleCard(item, rating) : item)),
-        reviews: [
-          ...previous.reviews,
-          { at: new Date().toISOString(), cardId: card.id, spaceId, rating },
-        ].slice(-2000),
-      }));
+      const at = new Date().toISOString();
+      update((previous) => {
+        const next = {
+          ...previous,
+          cards: previous.cards.map((item) => (item.id === card.id ? scheduleCard(item, rating, new Date(at)) : item)),
+          reviews: [...previous.reviews, { at, cardId: card.id, spaceId, rating }].slice(-2000),
+        };
+        return concept
+          ? recordAttempt(next, {
+              at,
+              spaceId,
+              conceptId: concept.id,
+              kind: "card",
+              score: rating >= 3 ? 1 : rating >= 2 ? 0.5 : 0,
+              ref: reviewRef(card.id, at),
+            })
+          : next;
+      });
       if (rating === 1 && !repeated.current.has(card.id)) {
         repeated.current.add(card.id);
         setQueue((previous) => [...previous, card.id]);
@@ -443,7 +478,7 @@ function Review({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
       setShown(false);
       setPosition((previous) => previous + 1);
     },
-    [card, spaceId, update],
+    [card, concept, spaceId, update],
   );
 
   useEffect(() => {
@@ -467,8 +502,8 @@ function Review({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
             ? `${plural(tally.done, "card")} reviewed, ${tally.recalled} recalled. They'll come back when they're due.`
             : "Cards return here just before you'd forget them."}
         </p>
-        <Button variant="primary" className="mt-5" onClick={onDone}>
-          Done
+        <Button variant="primary" className="mt-5" onClick={() => onDone(tally)}>
+          {doneLabel}
         </Button>
       </div>
     );
@@ -480,8 +515,8 @@ function Review({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
         <span className="text-xs text-ink-3 tabular-nums">
           {position + 1}/{queue.length}
         </span>
-        <Button size="sm" variant="ghost" onClick={onDone}>
-          End session
+        <Button size="sm" variant="ghost" onClick={() => onDone(tally)}>
+          {endLabel}
         </Button>
       </div>
       <div className="rounded-md border border-line bg-surface">

@@ -146,7 +146,7 @@ function FlashcardView({
       ],
     }));
     change({ ...draft, cardId: id });
-    app.toast("Card added to this space's review deck.");
+    app.toast("Card added to this course's review deck.");
   };
   const input =
     "w-full resize-none bg-transparent text-[15px] leading-6 outline-none placeholder:text-ink-3";
@@ -529,7 +529,7 @@ function NoteEditor({
           },
           {
             title: "Practice quiz",
-            subtext: "Questions generated from a source in this space",
+            subtext: "Questions generated from a source in this course",
             aliases: ["quiz", "test", "questions"],
             group: "Study",
             icon: <ListChecks size={18} />,

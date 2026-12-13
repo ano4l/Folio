@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   BookOpen,
   CalendarDays,
@@ -15,6 +16,7 @@ import {
 import { dateValue, shiftDate, today, type Task } from "../../workspace/models";
 import { calendarExport, download } from "../../workspace/exports";
 import { spaceColor } from "../../workspace/study";
+import { applicationDates } from "../../workspace/applications";
 import { useApp } from "../state";
 import {
   Badge,
@@ -58,6 +60,9 @@ export default function Planner() {
         .sort((a, b) => a.due.localeCompare(b.due)),
     [data.tasks, data.spaces, spaceId],
   );
+  // Application dates are read-only entries; they never become Task records.
+  const appDates = useMemo(() => (spaceId ? [] : applicationDates(data.applications ?? [])), [data.applications, spaceId]);
+  const upcomingAppDates = appDates.filter((item) => item.date >= now);
   const open = tasks.filter((task) => !task.completed),
     done = tasks.filter((task) => task.completed);
   const groups: [string, Task[], boolean?][] = [
@@ -197,8 +202,28 @@ export default function Planner() {
       actions={
         <>
           <Button
-            disabled={!open.length}
-            onClick={() => download(new Blob([calendarExport(open)], { type: "text/calendar" }), "Folio deadlines.ics")}
+            disabled={!open.length && !appDates.length}
+            onClick={() =>
+              download(
+                new Blob(
+                  [
+                    calendarExport([
+                      ...open,
+                      ...appDates.map((item) => ({
+                        id: item.id,
+                        title: item.title,
+                        due: item.date,
+                        priority: "Normal" as const,
+                        completed: false,
+                        excerpt: "Application date from Folio",
+                      })),
+                    ]),
+                  ],
+                  { type: "text/calendar" },
+                ),
+                "Folio deadlines.ics",
+              )
+            }
           >
             <Download size={15} />
             Export .ics
@@ -222,12 +247,12 @@ export default function Planner() {
         />
         {data.spaces.length > 0 && (
           <Select
-            aria-label="Space"
+            aria-label="Course"
             value={spaceId}
             onChange={(event) => setSpaceId(event.target.value)}
             className="[&>select]:h-7 [&>select]:text-sm"
           >
-            <option value="">All spaces</option>
+            <option value="">All courses</option>
             {data.spaces.map((space) => (
               <option key={space.id} value={space.id}>
                 {space.name}
@@ -237,7 +262,7 @@ export default function Planner() {
         )}
       </div>
 
-      {!tasks.length ? (
+      {!tasks.length && !appDates.length ? (
         <Empty
           icon={<CalendarDays size={18} />}
           title="Nothing planned"
@@ -248,7 +273,7 @@ export default function Planner() {
             </Button>
           }
         >
-          Add a task or set an exam date on a space. When a source mentions a due date, Folio adds it here with a
+          Add a task or set an exam date on a course. When a source mentions a due date, Folio adds it here with a
           link back to the page.
         </Empty>
       ) : view === "list" ? (
@@ -263,7 +288,33 @@ export default function Planner() {
                 <ul className="rounded-md border border-line bg-surface">{items.map(row)}</ul>
               </section>
             ))}
-          {!open.length && <p className="text-base text-ink-2">Everything is done.</p>}
+          {upcomingAppDates.length > 0 && (
+            <section>
+              <h2 className="mb-1.5 text-sm font-semibold text-ink-2">Applications · {upcomingAppDates.length}</h2>
+              <ul className="rounded-md border border-line bg-surface">
+                {upcomingAppDates.map((item) => (
+                  <li key={item.id} className="flex min-h-10 items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+                    <Link
+                      href={`/applications?open=${item.applicationId}`}
+                      className="min-w-0 flex-1 truncate text-base hover:underline"
+                    >
+                      {item.title}
+                    </Link>
+                    <Badge>Application</Badge>
+                    <span
+                      className={cn(
+                        "w-28 shrink-0 text-right text-sm",
+                        item.date <= shiftDate(now, 7) ? "font-medium text-amber" : "text-ink-3",
+                      )}
+                    >
+                      {dueLabel(item.date)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {!open.length && !upcomingAppDates.length && <p className="text-base text-ink-2">Everything is done.</p>}
           {done.length > 0 && (
             <section>
               <button
@@ -351,6 +402,19 @@ export default function Planner() {
                         {task.title}
                       </button>
                     ))}
+                    {appDates
+                      .filter((item) => item.date === cell.date)
+                      .slice(0, Math.max(0, 3 - items.length))
+                      .map((item) => (
+                        <Link
+                          key={item.id}
+                          href={`/applications?open=${item.applicationId}`}
+                          title={`Application: ${item.title}`}
+                          className="mb-0.5 block w-full truncate rounded-[4px] bg-amber-soft px-1 py-0.5 text-left text-xs text-amber"
+                        >
+                          Application: {item.title}
+                        </Link>
+                      ))}
                     {items.length > 3 && <span className="px-1 text-xs text-ink-3">+{items.length - 3} more</span>}
                   </div>
                 );

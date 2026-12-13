@@ -6,9 +6,11 @@ import {
   answerQuestion,
   newId,
   type Card,
+  type Concept,
   type Question,
   type Quiz,
 } from "../workspace/models";
+import { courseConcepts, matchConcept, quizRef, recordAttempt } from "../workspace/learning";
 import { extractTopics } from "../workspace/study";
 import { useApp } from "./state";
 import { Badge, Button, Dialog, Field, Input, Notice, Select, cn } from "./ui";
@@ -30,12 +32,81 @@ export function cardFromQuestion(question: Question, spaceId: string, topic?: st
   };
 }
 
+/** The concepts of a course, from its own map or read from its documents. */
+export function useCourseConcepts(spaceId?: string): Concept[] {
+  const { data, documents } = useApp();
+  const space = data.spaces.find((item) => item.id === spaceId);
+  return useMemo(
+    () =>
+      space
+        ? courseConcepts(
+            space,
+            documents.filter((doc) => space.documentIds.includes(doc.id)),
+          )
+        : [],
+    [space, documents],
+  );
+}
+
+/**
+ * The concept a question tests: the one it names, else the one its quiz topic
+ * or its wording matches. Null when nothing matches; no guess is recorded.
+ * Uses the same rules as `evidence()` so recorded and derived attempts agree.
+ */
+export function conceptForQuestion(concepts: Concept[], question: Question, topic?: string) {
+  if (question.conceptId) {
+    const named = concepts.find((item) => item.id === question.conceptId);
+    if (named) return named;
+  }
+  return (topic ? matchConcept(concepts, topic) : null) || matchConcept(concepts, question.prompt);
+}
+
+/** The concept a card is about, by the same rules as `evidence()`. */
+export function conceptForCard(concepts: Concept[], card: Card) {
+  if (card.conceptId) {
+    const named = concepts.find((item) => item.id === card.conceptId);
+    if (named) return named;
+  }
+  return (card.topic ? matchConcept(concepts, card.topic) : null) || matchConcept(concepts, card.front);
+}
+
+/** Asks the quiz endpoint for questions and checks each one carries its source. */
+export async function requestQuestions(
+  source: string,
+  count: number,
+  difficulty: string,
+  focus: string,
+  signal?: AbortSignal,
+): Promise<Question[]> {
+  const result = await api<{ questions: Question[] }>(
+    "ai/quiz",
+    { documentId: source, count, difficulty, focus: focus.trim() },
+    signal,
+  );
+  if (
+    !result.questions?.length ||
+    result.questions.some(
+      (question) =>
+        question.options?.length !== 4 ||
+        question.correctIndex < 0 ||
+        question.correctIndex > 3 ||
+        question.sourceDocumentId !== source,
+    )
+  )
+    throw new Error("The questions came back without complete sources. Try again.");
+  return result.questions.map((question) => ({
+    ...question,
+    sourcePage: question.sourcePage && question.sourcePage > 0 ? question.sourcePage : null,
+  }));
+}
+
 export function QuizSetup({
   open,
   onClose,
   documentId,
   spaceId,
   topic,
+  conceptId,
   onCreated,
 }: {
   open: boolean;
@@ -43,6 +114,8 @@ export function QuizSetup({
   documentId?: string | null;
   spaceId?: string;
   topic?: string;
+  /** When set, every question is recorded against this concept. */
+  conceptId?: string;
   onCreated: (quizId: string) => void;
 }) {
   const app = useApp();
@@ -83,23 +156,8 @@ export function QuizSetup({
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ questions: Question[] }>(
-        "ai/quiz",
-        { documentId: source, count, difficulty, focus: focus.trim() },
-        request.signal,
-      );
+      const questions = await requestQuestions(source, count, difficulty, focus, request.signal);
       if (request.signal.aborted) return;
-      if (
-        !result.questions?.length ||
-        result.questions.some(
-          (question) =>
-            question.options?.length !== 4 ||
-            question.correctIndex < 0 ||
-            question.correctIndex > 3 ||
-            question.sourceDocumentId !== source,
-        )
-      )
-        throw new Error("The questions came back without complete sources. Try again.");
       const quiz: Quiz = {
         id: newId(),
         documentId: source,
@@ -107,10 +165,7 @@ export function QuizSetup({
         topic: focus.trim() || undefined,
         difficulty,
         createdAt: new Date().toISOString(),
-        questions: result.questions.map((question) => ({
-          ...question,
-          sourcePage: question.sourcePage && question.sourcePage > 0 ? question.sourcePage : null,
-        })),
+        questions: conceptId ? questions.map((question) => ({ ...question, conceptId })) : questions,
       };
       app.update((previous) => ({ ...previous, quizzes: { ...previous.quizzes, [quiz.id]: quiz } }));
       app.log("Practice quiz generated", "Study", `${doc?.title || "Source"}: ${quiz.questions.length} questions`);
@@ -215,6 +270,7 @@ export function QuizRunner({
 }) {
   const app = useApp();
   const quiz = app.data.quizzes[quizId];
+  const concepts = useCourseConcepts(quiz?.spaceId);
   const [order, setOrder] = useState<number[] | null>(null),
     [position, setPosition] = useState(0);
   const quizzes = useRef(app.data.quizzes);
@@ -237,6 +293,28 @@ export function QuizRunner({
   const question = current.question,
     chosen = question.selectedIndex;
   const targetSpace = quiz.spaceId || app.data.spaces[0]?.id;
+
+  // The answer and its evidence are saved in one edit, and only the first time
+  // the question is answered, so an answer is never counted twice.
+  const choose = (index: number, asked: Question, optionIndex: number) => {
+    const concept = conceptForQuestion(concepts, asked, quiz.topic);
+    app.update((previous) => {
+      const before = previous.quizzes[quiz.id];
+      if (!before || before.questions[index]?.selectedIndex !== undefined) return previous;
+      const answered = answerQuestion(before, index, optionIndex);
+      if (answered === before) return previous;
+      const next = { ...previous, quizzes: { ...previous.quizzes, [quiz.id]: answered } };
+      return concept && before.spaceId
+        ? recordAttempt(next, {
+            spaceId: before.spaceId,
+            conceptId: concept.id,
+            kind: "choice",
+            score: optionIndex === asked.correctIndex ? 1 : 0,
+            ref: quizRef(quiz.id, index),
+          })
+        : next;
+    });
+  };
 
   const saveCards = (questions: Question[]) => {
     const spaceId = targetSpace || app.createSpace("Revision");
@@ -371,15 +449,7 @@ export function QuizRunner({
               key={optionIndex}
               type="button"
               disabled={chosen !== undefined}
-              onClick={() =>
-                app.update((previous) => ({
-                  ...previous,
-                  quizzes: {
-                    ...previous.quizzes,
-                    [quiz.id]: answerQuestion(previous.quizzes[quiz.id], current.index, optionIndex),
-                  },
-                }))
-              }
+              onClick={() => choose(current.index, question, optionIndex)}
               className={cn(
                 "flex items-start gap-3 rounded-md border px-3 py-2.5 text-left text-base transition-colors",
                 right

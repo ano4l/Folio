@@ -78,7 +78,7 @@ export default function Palette() {
       { id: "settings", group: "Go to", label: "Settings", icon: <Settings size={15} />, run: go("/settings") },
       ...app.data.spaces.map((space, index) => ({
         id: `space:${space.id}`,
-        group: "Spaces",
+        group: "Courses",
         label: space.name,
         icon: <span className="size-2.5 rounded-full" style={{ background: spaceColor(space, index) }} />,
         run: go(`/s/${space.id}`),
@@ -107,7 +107,7 @@ export default function Palette() {
 
   const needle = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    if (!needle) return entries.filter((entry) => entry.group === "Actions" || entry.group === "Go to" || entry.group === "Spaces");
+    if (!needle) return entries.filter((entry) => entry.group === "Actions" || entry.group === "Go to" || entry.group === "Courses");
     const words = needle.split(/\s+/);
     return entries
       .filter((entry) => {

@@ -16,7 +16,7 @@ export default function Library() {
       subtitle={
         app.loading && !app.documents.length
           ? "Loading"
-          : `${plural(app.documents.length, "document")} across ${plural(app.data.spaces.length, "space")}`
+          : `${plural(app.documents.length, "document")} across ${plural(app.data.spaces.length, "course")}`
       }
       actions={
         <>
