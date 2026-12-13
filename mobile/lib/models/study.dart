@@ -78,6 +78,7 @@ class StudyNote {
     required this.documentTitle,
     this.sourcePage,
     this.createdAt = '',
+    this.updatedAt = '',
   });
 
   final String id;
@@ -89,16 +90,22 @@ class StudyNote {
   final int? sourcePage;
   final String createdAt;
 
-  StudyNote copyWith({String? title, String? body}) => StudyNote(
-    id: id,
-    spaceId: spaceId,
-    title: title ?? this.title,
-    body: body ?? this.body,
-    documentId: documentId,
-    documentTitle: documentTitle,
-    sourcePage: sourcePage,
-    createdAt: createdAt,
-  );
+  /// When the note text last changed, shared with the web app. Empty until it
+  /// has been edited or synced.
+  final String updatedAt;
+
+  StudyNote copyWith({String? title, String? body, String? updatedAt}) =>
+      StudyNote(
+        id: id,
+        spaceId: spaceId,
+        title: title ?? this.title,
+        body: body ?? this.body,
+        documentId: documentId,
+        documentTitle: documentTitle,
+        sourcePage: sourcePage,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -109,6 +116,7 @@ class StudyNote {
     'documentTitle': documentTitle,
     'sourcePage': sourcePage,
     'createdAt': createdAt,
+    'updatedAt': updatedAt,
   };
 
   factory StudyNote.fromJson(Map<String, dynamic> json) => StudyNote(
@@ -120,6 +128,7 @@ class StudyNote {
     documentTitle: '${json['documentTitle'] ?? 'Source document'}',
     sourcePage: (json['sourcePage'] as num?)?.toInt(),
     createdAt: '${json['createdAt'] ?? ''}',
+    updatedAt: '${json['updatedAt'] ?? ''}',
   );
 }
 
@@ -239,17 +248,32 @@ class StudyCard {
     this.dueAt = '',
     this.intervalDays = 0,
     this.reviews = 0,
+    this.lastReviewAt = '',
   });
   final String id, spaceId, front, back, documentId, documentTitle;
   final String sourceExcerpt, dueAt;
+
+  /// When the card was last rated. Shared with the web app's scheduler.
+  final String lastReviewAt;
   final int? sourcePage;
   final int intervalDays, reviews;
   bool due(DateTime now) => DateTime.tryParse(dueAt)?.isAfter(now) != true;
-  StudyCard reviewed(bool recalled, DateTime now) {
-    final interval =
-        recalled
-            ? (intervalDays == 0 ? 1 : (intervalDays * 2).clamp(1, 30))
-            : 0;
+  StudyCard reviewed(bool recalled, DateTime now) =>
+      reviewedWith(recalled ? CardRating.good : CardRating.again, now);
+
+  /// Schedules the next review from one of four self ratings. Fields the
+  /// phone does not schedule with (the web app's memory stability and
+  /// difficulty) are not held here and are left as they were when syncing.
+  StudyCard reviewedWith(CardRating rating, DateTime now) {
+    final interval = switch (rating) {
+      CardRating.again => 0,
+      CardRating.hard =>
+        intervalDays == 0 ? 1 : (intervalDays * 1.2).round().clamp(1, 30),
+      CardRating.good =>
+        intervalDays == 0 ? 1 : (intervalDays * 2).clamp(1, 30),
+      CardRating.easy =>
+        intervalDays == 0 ? 3 : (intervalDays * 3).clamp(2, 60),
+    };
     return StudyCard(
       id: id,
       spaceId: spaceId,
@@ -261,13 +285,15 @@ class StudyCard {
       sourceExcerpt: sourceExcerpt,
       intervalDays: interval,
       reviews: reviews + 1,
+      lastReviewAt: now.toUtc().toIso8601String(),
       dueAt:
           now
               .add(
-                recalled
+                interval > 0
                     ? Duration(days: interval)
                     : const Duration(minutes: 10),
               )
+              .toUtc()
               .toIso8601String(),
     );
   }
@@ -284,6 +310,7 @@ class StudyCard {
     'dueAt': dueAt,
     'intervalDays': intervalDays,
     'reviews': reviews,
+    'lastReviewAt': lastReviewAt,
   };
   factory StudyCard.fromJson(Map<String, dynamic> j) => StudyCard(
     id: '${j['id'] ?? ''}',
@@ -297,7 +324,23 @@ class StudyCard {
     dueAt: '${j['dueAt'] ?? ''}',
     intervalDays: (j['intervalDays'] as num?)?.toInt() ?? 0,
     reviews: (j['reviews'] as num?)?.toInt() ?? 0,
+    lastReviewAt: '${j['lastReviewAt'] ?? ''}',
   );
+}
+
+/// How well a card was recalled, in the order the buttons appear.
+enum CardRating {
+  again('Again', 0),
+  hard('Hard', .5),
+  good('Good', 1),
+  easy('Easy', 1);
+
+  const CardRating(this.label, this.score);
+  final String label;
+
+  /// Evidence value 0 to 1 recorded as an attempt. The web app scores a rating
+  /// of 3 or 4 as 1, a 2 as 0.5 and a 1 as 0; this matches that.
+  final double score;
 }
 
 class StudyProgress {

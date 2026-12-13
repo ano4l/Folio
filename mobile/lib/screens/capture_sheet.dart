@@ -85,9 +85,9 @@ Future<void> _newNote(BuildContext context) async {
       context: context,
       builder:
           (dialog) => AlertDialog(
-            title: const Text('Create a space first'),
+            title: const Text('Create a course first'),
             content: const Text(
-              'Notes are kept in a space and linked to one of its sources.',
+              'Notes are kept in a course and linked to one of its sources.',
             ),
             actions: [
               TextButton(
@@ -96,7 +96,7 @@ Future<void> _newNote(BuildContext context) async {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialog, true),
-                child: const Text('Create a space'),
+                child: const Text('Create a course'),
               ),
             ],
           ),
@@ -136,7 +136,7 @@ Future<void> _newNote(BuildContext context) async {
                   titleStyle: AppTheme.display(size: 17),
                   subtitle:
                       sources(option) == 0
-                          ? 'Add a source to this space first'
+                          ? 'Add a source to this course first'
                           : countLabel(sources(option), 'source'),
                   onTap:
                       sources(option) == 0

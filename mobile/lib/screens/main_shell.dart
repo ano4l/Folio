@@ -32,7 +32,7 @@ class _MainShellState extends State<MainShell> {
   static const _tabs = [
     _Tab('Today', Icons.today_outlined, Icons.today),
     _Tab(
-      'Spaces',
+      'Courses',
       Icons.collections_bookmark_outlined,
       Icons.collections_bookmark,
     ),
@@ -233,10 +233,7 @@ class _BottomDock extends StatelessWidget {
       ),
     );
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.card,
-        border: Border(top: BorderSide(color: AppColors.line)),
-      ),
+      decoration: const BoxDecoration(color: AppColors.acacia),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -258,6 +255,9 @@ class _BottomDock extends StatelessWidget {
 
 /// Icon over label, sized so every dock entry shares one baseline. The label
 /// shrinks instead of wrapping at large text sizes.
+/// Unselected dock icons and labels: Archive at reduced strength on Acacia.
+const _dockQuiet = Color(0xFFB4B9AE);
+
 class _DockEntry extends StatelessWidget {
   const _DockEntry({
     required this.label,
@@ -324,7 +324,7 @@ class _DockItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.teal : AppColors.slate;
+    final color = selected ? AppColors.sage : _dockQuiet;
     return _DockEntry(
       label: tab.label,
       color: color,
@@ -345,18 +345,18 @@ class _CaptureDockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _DockEntry(
     label: 'Capture',
-    color: AppColors.ink,
+    color: AppColors.archive,
     weight: FontWeight.w600,
     onTap: onTap,
     icon: const DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.teal,
+        color: AppColors.sage,
         borderRadius: AppRadius.controlAll,
       ),
       child: SizedBox(
         width: 44,
         height: 28,
-        child: Icon(Icons.add, size: 20, color: Colors.white),
+        child: Icon(Icons.add, size: 20, color: AppColors.acacia),
       ),
     ),
   );
@@ -378,10 +378,7 @@ class _SideRail extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 232,
     padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-    decoration: const BoxDecoration(
-      color: AppColors.card,
-      border: Border(right: BorderSide(color: AppColors.line)),
-    ),
+    decoration: const BoxDecoration(color: AppColors.acacia),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -389,11 +386,15 @@ class _SideRail extends StatelessWidget {
           padding: EdgeInsets.only(left: 4),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FolioLogo(size: 32),
+            child: FolioLogo(size: 32, color: AppColors.archive),
           ),
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.sage,
+            foregroundColor: AppColors.acacia,
+          ),
           onPressed: onCapture,
           icon: const Icon(Icons.add, size: 20),
           label: const Text('Capture'),
@@ -409,12 +410,12 @@ class _SideRail extends StatelessWidget {
                 borderRadius: AppRadius.controlAll,
               ),
               selected: i == index,
-              selectedTileColor: AppColors.subtle,
+              selectedTileColor: const Color(0x26C2D4B5),
               leading: Icon(
                 i == index
                     ? _MainShellState._tabs[i].activeIcon
                     : _MainShellState._tabs[i].icon,
-                color: i == index ? AppColors.teal : AppColors.slate,
+                color: i == index ? AppColors.sage : _dockQuiet,
                 size: 20,
               ),
               title: Text(
@@ -422,7 +423,7 @@ class _SideRail extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                  color: i == index ? AppColors.ink : AppColors.slate,
+                  color: i == index ? AppColors.archive : _dockQuiet,
                 ),
               ),
               onTap: () => onSelect(i),
@@ -435,7 +436,7 @@ class _SideRail extends StatelessWidget {
             email,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            style: const TextStyle(fontSize: 12, color: _dockQuiet),
           ),
         ),
       ],

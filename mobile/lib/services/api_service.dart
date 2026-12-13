@@ -16,7 +16,10 @@ Object? _parseResponseJson(String text) => jsonDecode(text);
 class ApiException implements Exception {
   final String message;
   final int statusCode;
-  const ApiException(this.message, [this.statusCode = 0]);
+
+  /// The server's machine-readable error code, such as `SYNC_UNAVAILABLE`.
+  final String code;
+  const ApiException(this.message, [this.statusCode = 0, this.code = '']);
   @override
   String toString() => message;
 }
@@ -96,6 +99,9 @@ class ApiService {
           'POST' => await _client
               .post(uri, headers: headers, body: encoded)
               .timeout(const Duration(seconds: 65)),
+          'PUT' => await _client
+              .put(uri, headers: headers, body: encoded)
+              .timeout(const Duration(seconds: 65)),
           'DELETE' => await _client
               .delete(uri, headers: headers, body: encoded)
               .timeout(const Duration(seconds: 30)),
@@ -141,6 +147,7 @@ class ApiService {
       throw ApiException(
         '${decoded['message'] ?? 'Request failed'}',
         response.statusCode,
+        '${decoded['code'] ?? ''}',
       );
     }
     if (!validJson ||
@@ -469,6 +476,15 @@ class ApiService {
       if (value is Map<String, dynamic>) yield value;
     }
   }
+
+  /// Workspace records newer than [since]: `{items, cursor}`.
+  Future<Map<String, dynamic>> pullWorkspace(int since) =>
+      _request('/v1/workspace?since=$since');
+
+  /// Uploads up to 200 records: `{items: [{kind, id, data | deleted}]}`.
+  Future<Map<String, dynamic>> pushWorkspace(
+    List<Map<String, dynamic>> items,
+  ) => _request('/v1/workspace', method: 'PUT', body: {'items': items});
 
   Future<StudyQuiz> generateQuiz(
     String documentId, {

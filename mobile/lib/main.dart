@@ -14,7 +14,7 @@ import 'widgets/folio_logo.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
-  final state = AppState();
+  final state = AppState()..syncEnabled = true;
   installFrameDiagnostics(
     workspaceSummary:
         () => {

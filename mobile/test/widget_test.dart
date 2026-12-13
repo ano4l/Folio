@@ -50,7 +50,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final tab in ['Today', 'Spaces', 'Review', 'Me']) {
+    for (final tab in ['Today', 'Courses', 'Review', 'Me']) {
       expect(find.widgetWithText(ListTile, tab), findsOneWidget);
     }
     expect(find.widgetWithText(FilledButton, 'Capture'), findsOneWidget);

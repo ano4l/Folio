@@ -199,3 +199,41 @@ class FolioEmptyState extends StatelessWidget {
     ),
   );
 }
+
+/// A thin progress bar: Living Sage fill on a recessed track with a hairline.
+class FolioProgressBar extends StatelessWidget {
+  const FolioProgressBar({super.key, required this.value});
+  final double value;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    value: '${(value * 100).round()}%',
+    child: Container(
+      height: 8,
+      decoration: BoxDecoration(
+        color: AppColors.subtle,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: value.clamp(0, 1).toDouble(),
+        child: const ColoredBox(color: AppColors.sage, child: SizedBox.expand()),
+      ),
+    ),
+  );
+}
+
+/// A small spaced-out uppercase label in the data monospace.
+class FolioEyebrow extends StatelessWidget {
+  const FolioEyebrow(this.text, {super.key, this.color = AppColors.muted});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: AppTheme.mono(size: 11, color: color, letterSpacing: 1.1),
+  );
+}

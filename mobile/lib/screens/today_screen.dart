@@ -7,9 +7,11 @@ import '../models/document.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/folio_ui.dart';
+import 'applications_screen.dart';
 import 'ask_ai_screen.dart';
 import 'deadlines_screen.dart';
 import 'documents_screen.dart';
+import 'session_screen.dart';
 import 'study_screen.dart';
 
 /// The Today tab: what to review, what is due, and where to pick up again.
@@ -32,6 +34,8 @@ class TodayScreen extends StatelessWidget {
                 ...s.deadlines.map((d) => (d, d.completed)),
                 ...s.studySpaces,
                 ...s.studyCards,
+                ...s.studySessions,
+                ...s.applications,
               ]
               : const <Object?>[],
     );
@@ -53,6 +57,8 @@ class TodayScreen extends StatelessWidget {
             .where((d) => !d.completed && d.days <= _deadlineWindowDays)
             .toList()
           ..sort((a, b) => a.days.compareTo(b.days));
+    final closing = state.applicationsClosingSoon(now);
+    final hasSession = state.todaysSession(now) != null;
     final recent = state.documents.take(_maxRecent).toList();
     final loading = state.documentsLoading && state.documents.isEmpty;
     final firstRun =
@@ -78,16 +84,20 @@ class TodayScreen extends StatelessWidget {
               padding: EdgeInsets.only(top: 12),
               child: LinearProgressIndicator(minHeight: 2),
             ),
+          if (hasSession) ...[
+            const SizedBox(height: 12),
+            const StartSessionCard(),
+          ],
           if (firstRun) ...[
             const SizedBox(height: 12),
             FolioEmptyState(
               title: 'Nothing here yet',
               detail:
-                  'Create a space for a course, or upload a document to read, ask about and quiz from.',
+                  'Create a course for a course, or upload a document to read, ask about and quiz from.',
               actions: [
                 FilledButton(
                   onPressed: () => createStudySpaceFlow(context),
-                  child: const Text('Create a space'),
+                  child: const Text('Create a course'),
                 ),
                 OutlinedButton(
                   onPressed: () => showDocumentUploadSheet(context),
@@ -102,6 +112,29 @@ class TodayScreen extends StatelessWidget {
                 'Nothing due. No cards to review and no deadlines this week.',
               ),
             ),
+          if (closing.isNotEmpty) ...[
+            FolioSectionHeader(
+              'Applications closing soon',
+              trailing: TextButton(
+                onPressed: () => open(const ApplicationsScreen()),
+                child: const Text('View all'),
+              ),
+            ),
+            FolioRowGroup(
+              children: [
+                for (final application in closing.take(3))
+                  FolioRow(
+                    title:
+                        application.role.isEmpty
+                            ? application.organisation
+                            : '${application.role} · ${application.organisation}',
+                    subtitle: closingLabel(application, now),
+                    subtitleColor: AppColors.amber,
+                    onTap: () => open(const ApplicationsScreen()),
+                  ),
+              ],
+            ),
+          ],
           if (review.isNotEmpty) ...[
             const FolioSectionHeader('Review'),
             FolioRowGroup(
@@ -113,7 +146,7 @@ class TodayScreen extends StatelessWidget {
                     subtitle: '${countLabel(entry.due, 'card')} due',
                     semanticLabel: 'Review ${entry.space.name}',
                     onTap:
-                        () => open(StudyReviewScreen(spaceId: entry.space.id)),
+                        () => open(StudySessionScreen(spaceId: entry.space.id)),
                   ),
               ],
             ),
@@ -131,7 +164,7 @@ class TodayScreen extends StatelessWidget {
                 for (final task in upcoming.take(_maxDeadlines))
                   FolioRow(
                     title: task.action,
-                    subtitle: '${_dueLabel(task)} · ${task.doc}',
+                    subtitle: [_dueLabel(task), if (task.doc.isNotEmpty) task.doc].join(' · '),
                     subtitleColor:
                         task.days < 0 ? AppColors.danger : AppColors.amber,
                     onTap: () => open(const DeadlinesPage()),

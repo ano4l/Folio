@@ -5,40 +5,51 @@ import 'package:google_fonts/google_fonts.dart';
 /// Light-mode design tokens, shared with the web workspace. Screens read these
 /// directly, so every colour in the app is defined in this file.
 class AppColors {
+  /// Brand colours. Deep Acacia is the brand surface, primary button and
+  /// navigation bar; Living Sage marks selection, soft fills and progress;
+  /// African Copper is for deadlines and the single emphasised word.
+  static const acacia = Color(0xFF172F2C);
+  static const sage = Color(0xFFC2D4B5);
+  static const copper = Color(0xFFD19A72);
+  static const archive = Color(0xFFF0ECE2);
+  static const obsidian = Color(0xFF222624);
+
   /// Primary text.
-  static const ink = Color(0xFF14171F);
+  static const ink = obsidian;
 
   /// Secondary text and quiet icons.
-  static const slate = Color(0xFF4A5160);
+  static const slate = Color(0xFF4C524E);
 
   /// Muted text: metadata, placeholders, disabled labels.
-  static const muted = Color(0xFF7A8090);
+  static const muted = Color(0xFF6F756F);
 
   /// App canvas behind every screen.
-  static const paper = Color(0xFFF7F6F3);
+  static const paper = archive;
 
   /// Cards, sheets, dialogs and inputs.
-  static const card = Color(0xFFFFFFFF);
+  static const card = Color(0xFFFAF8F2);
 
   /// Recessed surface: icon wells, selected rows, tracks.
-  static const subtle = Color(0xFFF1F0EC);
+  static const subtle = Color(0xFFE8E4D7);
 
   /// Hairline border, and the stronger one for controls.
-  static const line = Color(0xFFE4E2DC), lineStrong = Color(0xFFCFCCC4);
+  static const line = Color(0xFFDDD7C8), lineStrong = Color(0xFFC6BFAC);
 
-  /// Accent. Marks the primary action and the current selection only.
-  static const teal = Color(0xFF0E7C74),
-      tealAccent = Color(0xFF0A605E),
-      tealLight = Color(0xFFE3F2F0);
+  /// Accent. Marks the primary action and the current selection only. The
+  /// legacy names still read as the accent so every screen follows the brand.
+  static const teal = acacia,
+      tealAccent = Color(0xFF0F211F),
+      tealLight = Color(0xFFDCE6D2);
 
-  /// Amber is reserved for deadlines.
-  static const amber = Color(0xFFB4690E), amberLight = Color(0xFFFBF0DD);
+  /// Copper is reserved for deadlines. [amber] is the copper tone used for
+  /// small text on light surfaces, where the brand copper is too pale to read.
+  static const amber = Color(0xFF9A5B30), amberLight = Color(0xFFF5E8DD);
   static const warning = amber, warningLight = amberLight;
 
   static const danger = Color(0xFFB3432D),
       dangerLight = Color(0xFFFBE9E5),
-      success = Color(0xFF1E7E34),
-      successLight = Color(0xFFE6F4E8);
+      success = Color(0xFF2F6B3F),
+      successLight = Color(0xFFE3EFE0);
 }
 
 /// The three corner radii of the design language. Chips use a stadium shape.
@@ -94,7 +105,7 @@ class FolioPalette {
     accent: AppColors.teal,
     accentPressed: AppColors.tealAccent,
     accentSoft: AppColors.tealLight,
-    onAccent: Color(0xFFFFFFFF),
+    onAccent: AppColors.card,
     amber: AppColors.amber,
     amberSoft: AppColors.amberLight,
     danger: AppColors.danger,
@@ -130,15 +141,33 @@ class FolioPalette {
 }
 
 class AppTheme {
-  /// Fraunces is reserved for the Folio wordmark and space (course) titles.
-  static TextStyle display({double size = 22, Color color = AppColors.ink}) =>
-      GoogleFonts.fraunces(
-        fontSize: size,
-        fontWeight: FontWeight.w600,
-        color: color,
-        height: 1.2,
-        letterSpacing: -.2,
-      );
+  /// Instrument Serif, regular weight only, for page titles, headlines and
+  /// course names. It sets small, so sizes are scaled up a little.
+  static TextStyle display({
+    double size = 22,
+    Color color = AppColors.ink,
+    bool italic = false,
+  }) => GoogleFonts.instrumentSerif(
+    fontSize: size * 1.12,
+    fontWeight: FontWeight.w400,
+    fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+    color: color,
+    height: 1.15,
+  );
+
+  /// IBM Plex Mono for data labels: dates, codes, counts.
+  static TextStyle mono({
+    double size = 12,
+    Color color = AppColors.slate,
+    FontWeight weight = FontWeight.w400,
+    double letterSpacing = 0,
+  }) => GoogleFonts.ibmPlexMono(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: letterSpacing,
+    height: 1.3,
+  );
 
   /// The UI typeface, defined once. The font files are bundled in
   /// assets/fonts (runtime fetching is disabled), so changing family means
@@ -230,14 +259,8 @@ class AppTheme {
       height: height,
       letterSpacing: spacing,
     );
-    final rare = type(28, FontWeight.w600, p.text, height: 1.2, spacing: -.3);
-    final screen = type(
-      22,
-      FontWeight.w600,
-      p.text,
-      height: 1.25,
-      spacing: -.2,
-    );
+    final rare = display(size: 28, color: p.text);
+    final screen = display(size: 24, color: p.text);
     final section = type(17, FontWeight.w600, p.text, height: 1.3);
     final button = type(15, FontWeight.w600, p.text, height: 1.2);
     final textTheme = _uiTextTheme(base.textTheme).copyWith(
@@ -294,7 +317,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         shape: Border(bottom: hairline),
-        titleTextStyle: section,
+        titleTextStyle: display(size: 20, color: p.text),
       ),
       listTileTheme: ListTileThemeData(
         minTileHeight: 56,

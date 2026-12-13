@@ -58,6 +58,9 @@ flutter:
     - assets/fonts/DMSans-Medium.ttf
     - assets/fonts/DMSans-SemiBold.ttf
     - assets/fonts/DMSans-Bold.ttf
-    - assets/fonts/Fraunces-SemiBold.ttf
+    - assets/fonts/InstrumentSerif-Regular.ttf
+    - assets/fonts/InstrumentSerif-Italic.ttf
+    - assets/fonts/InstrumentSerif-OFL.txt
+    - assets/fonts/IBMPlexMono-Regular.ttf
+    - assets/fonts/IBMPlexMono-Medium.ttf
     - assets/fonts/DMSans-OFL.txt
-    - assets/fonts/Fraunces-OFL.txt

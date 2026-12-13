@@ -37,20 +37,20 @@ void main() {
   Finder dockEntry(String label) =>
       find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first;
 
-  testWidgets('shell shows Today, Spaces, Capture, Review and Me', (
+  testWidgets('shell shows Today, Courses, Capture, Review and Me', (
     tester,
   ) async {
     final state = await pumpShell(tester);
     // "Today" is both the dock label and the screen title.
     expect(find.text('Today'), findsNWidgets(2));
-    for (final label in ['Spaces', 'Capture', 'Review', 'Me']) {
+    for (final label in ['Courses', 'Capture', 'Review', 'Me']) {
       expect(find.text(label), findsOneWidget);
     }
     for (final removed in ['Home', 'Docs', 'Ask AI', 'Deadlines', 'Security']) {
       expect(find.text(removed), findsNothing);
     }
 
-    await tester.tap(dockEntry('Spaces'));
+    await tester.tap(dockEntry('Courses'));
     await tester.pumpAndSettle();
     expect(state.navigationIndex, FolioTab.spaces);
     expect(find.text('Library'), findsOneWidget);
@@ -62,6 +62,14 @@ void main() {
     await tester.tap(dockEntry('Me'));
     await tester.pumpAndSettle();
     expect(state.navigationIndex, FolioTab.me);
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('me-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text('Sign out'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -93,7 +101,7 @@ void main() {
     tester,
   ) async {
     await pumpShell(tester);
-    expect(find.text('Create a space'), findsOneWidget);
+    expect(find.text('Create a course'), findsOneWidget);
     expect(find.text('Upload a document'), findsOneWidget);
     expect(find.text('Ask Folio'), findsOneWidget);
     expect(find.textContaining('vault files'), findsNothing);
@@ -144,7 +152,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Spaces and Review use singular and plural counts', (
+  testWidgets('Courses and Review use singular and plural counts', (
     tester,
   ) async {
     final state = await pumpShell(tester, documents: const [fixtures.doc]);
@@ -163,10 +171,10 @@ void main() {
 
     state.navigate(FolioTab.review);
     await tester.pumpAndSettle();
-    expect(find.text('1 card due in 1 space'), findsOneWidget);
-    expect(find.text('Review now'), findsOneWidget);
+    expect(find.text('1 card due in 1 course'), findsOneWidget);
+    expect(find.text('Start session'), findsOneWidget);
     expect(find.text('Start a quiz'), findsOneWidget);
-    await tester.tap(find.text('Review now'));
+    await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
     expect(find.text('Reveal answer'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -200,10 +208,18 @@ void main() {
     }
     state.navigate(FolioTab.me);
     await tester.pumpAndSettle();
-    expect(find.textContaining(notice), findsOneWidget);
     expect(find.text('Deadlines'), findsOneWidget);
-    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Applications'), findsOneWidget);
     expect(find.text('Biometric unlock'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining(notice),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('me-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.textContaining(notice), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

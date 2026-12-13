@@ -102,6 +102,10 @@ class Deadline {
   final int? sourcePage;
   bool completed;
 
+  /// The id this task has in the shared workspace, when it came from the web
+  /// app. Tasks made on the phone use their own id as a string.
+  final String? syncId;
+
   Deadline({
     required this.id,
     required this.action,
@@ -114,7 +118,23 @@ class Deadline {
     this.sourceKey,
     this.sourceText,
     this.sourcePage,
+    this.syncId,
   }) : _days = days;
+
+  Deadline withSyncId(String? id) => Deadline(
+    id: this.id,
+    action: action,
+    doc: doc,
+    due: due,
+    days: _days,
+    documentId: documentId,
+    severity: severity,
+    completed: completed,
+    sourceKey: sourceKey,
+    sourceText: sourceText,
+    sourcePage: sourcePage,
+    syncId: id,
+  );
 
   late final DateTime? dueDate = DateTime.tryParse(due);
   int get days {
@@ -140,6 +160,7 @@ class Deadline {
     'sourceKey': sourceKey,
     'sourceText': sourceText,
     'sourcePage': sourcePage,
+    'syncId': syncId,
   };
 
   factory Deadline.fromJson(Map<String, dynamic> j) => Deadline(
@@ -154,6 +175,7 @@ class Deadline {
     sourceKey: j['sourceKey'],
     sourceText: j['sourceText'],
     sourcePage: j['sourcePage'],
+    syncId: j['syncId'],
   );
 }
 

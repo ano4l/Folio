@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../services/app_state.dart';
+import '../services/sync_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/folio_ui.dart';
+import 'applications_screen.dart';
 import 'ask_ai_screen.dart';
 import 'deadlines_screen.dart';
 import 'security_screen.dart';
@@ -46,6 +49,9 @@ class MeScreen extends StatelessWidget {
                 s.user?.email,
                 s.pendingCount,
                 s.auditLogs.length,
+                s.syncStatus,
+                s.lastSyncedAt,
+                ...s.applications,
               ]
               : const <Object?>[],
     );
@@ -116,6 +122,15 @@ class MeScreen extends StatelessWidget {
               onTap: () => open(const DeadlinesPage()),
             ),
             FolioRow(
+              icon: Icons.work_outline,
+              title: 'Applications',
+              subtitle:
+                  state.applications.isEmpty
+                      ? 'Jobs, internships and bursaries you are tracking'
+                      : countLabel(state.applications.length, 'application'),
+              onTap: () => open(const ApplicationsScreen()),
+            ),
+            FolioRow(
               icon: Icons.chat_bubble_outline,
               title: 'Ask Folio',
               subtitle: 'Conversations about your documents',
@@ -132,9 +147,11 @@ class MeScreen extends StatelessWidget {
             ),
           ],
         ),
+        const FolioSectionHeader('Sync'),
+        _SyncStatusCard(state: state),
         const FolioSectionHeader('Storage'),
         Text(
-          'Spaces, notes, revision cards, tasks, quiz progress and conversations are saved securely on this device for your account. Export a copy to keep it elsewhere. AI questions use readable text from the selected source; check the original when details matter.',
+          'Courses, notes, revision cards, tasks, quiz progress and conversations are saved securely on this device for your account. Export a copy to keep it elsewhere. AI questions use readable text from the selected source; check the original when details matter.',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 24),
@@ -156,3 +173,50 @@ String _initials(String name) =>
         .take(2)
         .map((part) => part[0].toUpperCase())
         .join();
+
+/// One plain line on whether this phone is in step with the web app.
+String syncStatusLine(SyncStatus status, String? lastSyncedAt) {
+  if (status == SyncStatus.unavailable) {
+    return 'Sync is not set up on the server yet. Your study data stays on this phone.';
+  }
+  final at = DateTime.tryParse(lastSyncedAt ?? '')?.toLocal();
+  final last =
+      at == null ? null : 'Last synced ${DateFormat('d MMM, HH:mm').format(at)}.';
+  return switch (status) {
+    SyncStatus.syncing => last == null ? 'Syncing…' : 'Syncing. $last',
+    SyncStatus.offline =>
+      'Could not sync. ${last ?? 'Not synced yet.'} Changes upload when you are back online.',
+    _ => last ?? 'Not synced yet.',
+  };
+}
+
+class _SyncStatusCard extends StatelessWidget {
+  const _SyncStatusCard({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = state.syncStatus;
+    return FolioCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              syncStatusLine(status, state.lastSyncedAt),
+              key: const Key('sync-status'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          if (status != SyncStatus.unavailable && state.syncEnabled) ...[
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed:
+                  status == SyncStatus.syncing ? null : () => state.syncNow(),
+              child: const Text('Sync now'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

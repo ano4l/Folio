@@ -7,6 +7,7 @@ import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/folio_ui.dart';
 import 'ask_ai_screen.dart';
+import 'session_screen.dart';
 import 'study_screen.dart';
 
 /// The Review tab: revision cards due in each space, and a way into a quiz.
@@ -18,7 +19,12 @@ class ReviewScreen extends StatelessWidget {
     context.select<AppState, List<Object?>>(
       (s) =>
           s.navigationIndex == FolioTab.review
-              ? [...s.studySpaces, ...s.studyCards, ...s.documents]
+              ? [
+                ...s.studySpaces,
+                ...s.studyCards,
+                ...s.documents,
+                ...s.studySessions,
+              ]
               : const <Object?>[],
     );
     final state = context.read<AppState>();
@@ -44,7 +50,7 @@ class ReviewScreen extends StatelessWidget {
         Text(
           totalDue == 0
               ? 'No cards due'
-              : '${countLabel(totalDue, 'card')} due in ${countLabel(dueSpaces, 'space')}',
+              : '${countLabel(totalDue, 'card')} due in ${countLabel(dueSpaces, 'course')}',
           style: theme.textTheme.bodySmall,
         ),
         if (decks.isEmpty) ...[
@@ -52,15 +58,17 @@ class ReviewScreen extends StatelessWidget {
           FolioEmptyState(
             title: 'No revision cards yet',
             detail:
-                'Cards belong to a space. Save quiz questions or notes as cards and they return here when they are due.',
+                'Cards belong to a course. Save quiz questions or notes as cards and they return here when they are due.',
             actions: [
               FilledButton(
                 onPressed: () => createStudySpaceFlow(context),
-                child: const Text('Create a space'),
+                child: const Text('Create a course'),
               ),
             ],
           ),
         ] else ...[
+          const SizedBox(height: 12),
+          const StartSessionCard(),
           const FolioSectionHeader('Cards due'),
           FolioRowGroup(
             children: [
@@ -82,12 +90,12 @@ class ReviewScreen extends StatelessWidget {
                                 () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder:
-                                        (_) => StudyReviewScreen(
+                                        (_) => StudySessionScreen(
                                           spaceId: deck.space.id,
                                         ),
                                   ),
                                 ),
-                            child: const Text('Review now'),
+                            child: const Text('Start session'),
                           ),
                 ),
             ],
@@ -100,8 +108,8 @@ class ReviewScreen extends StatelessWidget {
                 title: 'Start a quiz',
                 subtitle:
                     quizSources.isEmpty
-                        ? 'Add a ready source to a space first'
-                        : 'Choose a space and one of its sources',
+                        ? 'Add a ready source to a course first'
+                        : 'Choose a course and one of its sources',
                 onTap:
                     quizSources.isEmpty
                         ? null

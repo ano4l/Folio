@@ -13,11 +13,12 @@ import '../widgets/ai_content.dart';
 import '../widgets/folio_ui.dart';
 import 'ask_ai_screen.dart';
 import 'document_reader_screen.dart';
+import 'session_screen.dart';
 import 'documents_screen.dart';
 
 /// Asks for a name, creates the space and opens it.
 Future<void> createStudySpaceFlow(BuildContext context) async {
-  final name = await _nameDialog(context, 'New space');
+  final name = await _nameDialog(context, 'New course');
   if (name == null || !context.mounted) return;
   final space = context.read<AppState>().createStudySpace(name);
   Navigator.of(context).push(
@@ -67,25 +68,25 @@ class SpacesScreen extends StatelessWidget {
           ],
         ),
         FolioSectionHeader(
-          'Spaces',
+          'Courses',
           trailing:
               state.studySpaces.isEmpty
                   ? null
                   : TextButton.icon(
                     onPressed: () => createStudySpaceFlow(context),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('New space'),
+                    label: const Text('New course'),
                   ),
         ),
         if (state.studySpaces.isEmpty)
           FolioEmptyState(
-            title: 'No spaces yet',
+            title: 'No courses yet',
             detail:
-                'A space keeps one course together: its sources, notes, quizzes and revision cards.',
+                'A course keeps its material together: its sources, notes, quizzes and revision cards.',
             actions: [
               FilledButton(
                 onPressed: () => createStudySpaceFlow(context),
-                child: const Text('Create a space'),
+                child: const Text('Create a course'),
               ),
             ],
           )
@@ -385,7 +386,7 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
     if (action == 'rename') {
       final name = await _nameDialog(
         context,
-        'Rename space',
+        'Rename course',
         initial: space.name,
       );
       if (name != null && mounted) state.renameStudySpace(space.id, name);
@@ -394,7 +395,7 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
         context: context,
         builder:
             (dialog) => AlertDialog(
-              title: const Text('Delete this space?'),
+              title: const Text('Delete this course?'),
               content: const Text(
                 'Its saved notes and revision cards will be removed. Source documents stay in your Library.',
               ),
@@ -439,7 +440,7 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
     if (space == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('This space is unavailable.')),
+        body: const Center(child: Text('This course is unavailable.')),
       );
     }
     final docs =
@@ -467,7 +468,7 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
         ),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Space actions',
+            tooltip: 'Course actions',
             onSelected: (action) => _manage(state, space, action),
             itemBuilder:
                 (_) => const [
@@ -481,7 +482,7 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
                     child: Text('Export as Markdown'),
                   ),
                   PopupMenuDivider(),
-                  PopupMenuItem(value: 'delete', child: Text('Delete space')),
+                  PopupMenuItem(value: 'delete', child: Text('Delete course')),
                 ],
           ),
         ],
@@ -833,153 +834,15 @@ class _StudySpaceScreenState extends State<StudySpaceScreen> {
   }
 }
 
-class StudyReviewScreen extends StatefulWidget {
+/// Reviews a course's due cards only, with the four ratings. The Review tab
+/// and Today open the full session instead.
+class StudyReviewScreen extends StatelessWidget {
   const StudyReviewScreen({super.key, required this.spaceId});
   final String spaceId;
-  @override
-  State<StudyReviewScreen> createState() => _StudyReviewScreenState();
-}
 
-class _StudyReviewScreenState extends State<StudyReviewScreen> {
-  List<String>? _ids;
-  int _index = 0, _recalled = 0;
-  bool _revealed = false;
   @override
-  Widget build(BuildContext context) {
-    context.select<AppState, List<Object?>>(
-      (s) => [...s.studyCards.where((c) => c.spaceId == widget.spaceId)],
-    );
-    final state = context.read<AppState>();
-    _ids ??=
-        state
-            .cardsForSpace(widget.spaceId)
-            .where((c) => c.due(DateTime.now()))
-            .map((c) => c.id)
-            .toList();
-    final card =
-        _index < _ids!.length
-            ? state.studyCards.where((c) => c.id == _ids![_index]).firstOrNull
-            : null;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(title: const Text('Review')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (card == null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _index == 0 ? 'No cards due' : 'Review complete',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _index == 0
-                    ? 'Nothing in this space is due right now.'
-                    : '$_recalled of ${countLabel(_index, 'card')} recalled. The next review times are saved.',
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Done'),
-              ),
-            ] else ...[
-              Text(
-                'CARD ${_index + 1} OF ${_ids!.length}',
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: _index / _ids!.length),
-              const SizedBox(height: 16),
-              FolioCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      card.front,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    if (_revealed) ...[
-                      const Divider(),
-                      const SizedBox(height: 16),
-                      SelectableText(card.back),
-                      const SizedBox(height: 16),
-                      TextButton.icon(
-                        onPressed: () {
-                          final doc =
-                              state.documents
-                                  .where((d) => d.id == card.documentId)
-                                  .firstOrNull;
-                          if (doc != null) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder:
-                                    (_) => DocumentReaderScreen(
-                                      document: doc,
-                                      initialPage: card.sourcePage,
-                                      studySpaceId: widget.spaceId,
-                                    ),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.menu_book_outlined),
-                        label: Text('Check ${card.documentTitle}'),
-                      ),
-                      if (card.sourceExcerpt.isNotEmpty)
-                        Text(
-                          '“${card.sourceExcerpt}”',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                    ] else
-                      const Text(
-                        'Try explaining the answer out loud before revealing it.',
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (!_revealed)
-                FilledButton(
-                  onPressed: () => setState(() => _revealed = true),
-                  child: const Text('Reveal answer'),
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => _rate(state, card, false),
-                        child: const Text('Again · 10 min'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => _rate(state, card, true),
-                        child: const Text('Got it'),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _rate(AppState state, StudyCard card, bool recalled) {
-    state.reviewStudyCard(card.id, recalled);
-    setState(() {
-      _index++;
-      if (recalled) _recalled++;
-      _revealed = false;
-    });
-  }
+  Widget build(BuildContext context) =>
+      StudySessionScreen(spaceId: spaceId, includeQuestions: false);
 }
 
 /// Creates a note linked to one of [docs], or edits [note]. Returns false when
@@ -1124,7 +987,7 @@ Future<String?> _nameDialog(
                   autofocus: true,
                   maxLength: 64,
                   decoration: InputDecoration(
-                    labelText: 'Space name',
+                    labelText: 'Course name',
                     hintText: 'e.g. Software Engineering',
                     errorText: error,
                   ),
@@ -1137,7 +1000,7 @@ Future<String?> _nameDialog(
                   FilledButton(
                     onPressed: () {
                       if (input.text.trim().isEmpty) {
-                        update(() => error = 'Enter a name for this space.');
+                        update(() => error = 'Enter a name for this course.');
                       } else {
                         Navigator.pop(dialog, input.text.trim());
                       }

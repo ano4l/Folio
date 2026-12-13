@@ -3,11 +3,15 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/document.dart';
+import '../models/application.dart';
 import '../models/document_upload.dart';
 import '../models/study.dart';
 import 'api_service.dart';
 import 'workspace_store.dart';
 import 'document_deadlines.dart';
+import 'learning.dart';
+import 'sync_mapping.dart';
+import 'sync_service.dart';
 
 /// Shell tabs, in dock order. Capture sits between Spaces and Review but
 /// opens a sheet instead of a page, so it has no index.
@@ -69,6 +73,12 @@ class AppState extends ChangeNotifier {
   List<StudySpace> studySpaces = [];
   List<StudyNote> studyNotes = [];
   List<StudyCard> studyCards = [];
+
+  /// `attempt`, `application` and `session` records in the web app's JSON
+  /// shape, so they sync without translation.
+  List<Map<String, dynamic>> studyAttempts = [];
+  List<Map<String, dynamic>> applications = [];
+  List<Map<String, dynamic>> studySessions = [];
   Set<String> favoriteDocumentIds = {};
   bool documentsLoading = false;
   String documentsError = '';
@@ -104,6 +114,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> persistWorkspace() {
     if (user == null || _disposed) return Future.value();
+    if (!_quietPersist) _scheduleSync();
     // Coalesce bursts (activity + document/task updates) into one snapshot.
     // Do not restart the timer: continuous input must still reach storage.
     final pending = _pendingWorkspaceSave ??= Completer<void>();
@@ -149,6 +160,10 @@ class AppState extends ChangeNotifier {
       'studySpaces': studySpaces.map((space) => space.toJson()).toList(),
       'studyNotes': studyNotes.map((note) => note.toJson()).toList(),
       'studyCards': studyCards.map((card) => card.toJson()).toList(),
+      'attempts': studyAttempts,
+      'applications': applications,
+      'sessions': studySessions,
+      'sync': _syncMemory.toJson(),
     });
     final generation = _session;
     _writes = _writes
@@ -226,6 +241,16 @@ class AppState extends ChangeNotifier {
                 (item) => StudyNote.fromJson(Map<String, dynamic>.from(item)),
               )
               .toList();
+      List<Map<String, dynamic>> records(Object? value) => [
+        for (final item in value as List? ?? const [])
+          if (item is Map && item['id'] != null)
+            Map<String, dynamic>.from(item),
+      ];
+      studyAttempts = records(data['attempts']);
+      applications = records(data['applications']);
+      studySessions = records(data['sessions']);
+      _syncEngine = null;
+      _syncMemory = SyncMemory.fromJson(data['sync']);
       await _syncDocumentDeadlines();
     } catch (_) {
       if (generation == _session) {
@@ -233,6 +258,101 @@ class AppState extends ChangeNotifier {
       }
     }
     if (generation == _session) notifyListeners();
+  }
+
+
+  // ---- Sync with the web app ---------------------------------------------
+
+  /// Turned on by the app at start-up. Tests leave it off so no test reaches
+  /// the network.
+  bool syncEnabled = false;
+
+  /// Replaces the real server transport in tests.
+  SyncTransport? syncTransport;
+  SyncMemory _syncMemory = SyncMemory();
+  SyncEngine? _syncEngine;
+  Timer? _syncTimer, _syncDebounce;
+  bool _quietPersist = false;
+
+  SyncStatus get syncStatus => _syncEngine?.status ?? SyncStatus.idle;
+
+  /// When the server last confirmed a full round, as an ISO time.
+  String? get lastSyncedAt => _syncMemory.lastSyncedAt;
+
+  SyncSnapshot _syncSnapshot() => SyncSnapshot(
+    spaces: studySpaces,
+    notes: studyNotes,
+    cards: studyCards,
+    deadlines: deadlines,
+    attempts: studyAttempts,
+    applications: applications,
+    sessions: studySessions,
+  );
+
+  void _applySynced(SyncSnapshot next) {
+    studySpaces = next.spaces;
+    studyNotes = next.notes;
+    studyCards = next.cards;
+    deadlines = next.deadlines;
+    studyAttempts = next.attempts;
+    applications = next.applications;
+    studySessions = next.sessions;
+    _quietPersist = true;
+    unawaited(persistWorkspace());
+    _quietPersist = false;
+    notifyListeners();
+  }
+
+  /// Starts syncing for the signed-in account: one round now, then one a
+  /// minute while the app is open and shortly after each local change.
+  Future<void> startSync() async {
+    if (!syncEnabled || user == null || _disposed) return;
+    final generation = _session;
+    void live() {
+      if (generation != _session || _disposed) {
+        throw StateError('Sync belongs to a previous session');
+      }
+    }
+
+    _syncEngine ??= SyncEngine(
+      transport: syncTransport ?? ApiSyncTransport(api),
+      memory: _syncMemory,
+      read: () {
+        live();
+        return _syncSnapshot();
+      },
+      write: (next) {
+        live();
+        _applySynced(next);
+      },
+      documentTitles: () => {for (final d in documents) d.id: d.title},
+    );
+    _syncTimer ??= Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(syncNow()),
+    );
+    await syncNow();
+  }
+
+  Future<void> syncNow() async {
+    final engine = _syncEngine;
+    if (engine == null || user == null || _disposed) return;
+    final generation = _session;
+    await engine.sync();
+    if (generation != _session || _disposed) return;
+    _quietPersist = true;
+    unawaited(persistWorkspace());
+    _quietPersist = false;
+    notifyListeners();
+  }
+
+  void _scheduleSync() {
+    if (!syncEnabled || _syncEngine == null || _syncEngine!.unavailable) return;
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(seconds: 3), () {
+      _syncDebounce = null;
+      unawaited(syncNow());
+    });
   }
 
   void _resetAccount() {
@@ -257,6 +377,15 @@ class AppState extends ChangeNotifier {
     studySpaces = [];
     studyNotes = [];
     studyCards = [];
+    studyAttempts = [];
+    applications = [];
+    studySessions = [];
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    _syncDebounce?.cancel();
+    _syncDebounce = null;
+    _syncEngine = null;
+    _syncMemory = SyncMemory();
     favoriteDocumentIds = {};
     auditLogs = [];
     selectedDoc = null;
@@ -307,6 +436,7 @@ class AppState extends ChangeNotifier {
       await restoreWorkspace();
       await refreshDocuments();
       _resumePendingDocumentProcessing();
+      unawaited(startSync());
     } on ApiException catch (error) {
       if (error.statusCode == 401) await api.clearSession();
       _resetAccount();
@@ -376,6 +506,7 @@ class AppState extends ChangeNotifier {
       await refreshDocuments();
       if (_disposed || generation != _session) return false;
       _resumePendingDocumentProcessing();
+      unawaited(startSync());
       _addAuditLog(
         'Secure Session Started',
         'Email MFA verified and an encrypted Folio session was created.',
@@ -1028,7 +1159,7 @@ class AppState extends ChangeNotifier {
   StudySpace createStudySpace(String name) {
     final clean = name.trim();
     if (clean.isEmpty || user == null) {
-      throw const FormatException('Enter a name for this study space.');
+      throw const FormatException('Enter a name for this course.');
     }
     final space = StudySpace(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1337,6 +1468,216 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+
+
+  // ---- Applications ------------------------------------------------------
+
+  List<TrackedApplication> get trackedApplications => [
+    for (final a in applications) TrackedApplication(a),
+  ];
+
+  /// Applications not yet submitted that close within [days] days, soonest
+  /// first.
+  List<TrackedApplication> applicationsClosingSoon(
+    DateTime now, {
+    int days = 7,
+  }) =>
+      trackedApplications.where((a) => a.closesWithin(days, now)).toList()
+        ..sort((a, b) => a.closing.compareTo(b.closing));
+
+  /// Adds an application with only what the phone asks for. `closing` is
+  /// `YYYY-MM-DD` or empty.
+  TrackedApplication addApplication({
+    required String organisation,
+    required String role,
+    required String type,
+    String closing = '',
+    DateTime? now,
+  }) {
+    if (user == null || organisation.trim().isEmpty || role.trim().isEmpty) {
+      throw const FormatException('Enter the organisation and the role.');
+    }
+    final time = now ?? DateTime.now();
+    final record = newApplicationRecord(
+      id: _newRecordId('application', time),
+      organisation: organisation,
+      role: role,
+      type: ApplicationType.all.contains(type) ? type : 'job',
+      closing: closing,
+      now: time,
+    );
+    applications = [record, ...applications];
+    unawaited(persistWorkspace());
+    notifyListeners();
+    return TrackedApplication(record);
+  }
+
+  /// Moves an application to another status, recording the change in its
+  /// history and updating `updatedAt`.
+  void moveApplication(String id, String status, {DateTime? now}) {
+    final i = applications.indexWhere((a) => '${a['id']}' == id);
+    if (user == null ||
+        i < 0 ||
+        !ApplicationStatus.all.contains(status) ||
+        applications[i]['status'] == status) {
+      return;
+    }
+    final at = (now ?? DateTime.now()).toUtc().toIso8601String();
+    final record = Map<String, dynamic>.from(applications[i]);
+    record['status'] = status;
+    record['history'] = [
+      ...(record['history'] as List? ?? const []),
+      {'status': status, 'at': at},
+    ];
+    record['updatedAt'] = at;
+    applications = [...applications]..[i] = record;
+    unawaited(persistWorkspace());
+    notifyListeners();
+  }
+
+  // ---- Study sessions ----------------------------------------------------
+
+  int _recordCounter = 0;
+  String _newRecordId(String prefix, DateTime at) =>
+      '$prefix-${at.microsecondsSinceEpoch}-${_recordCounter++}';
+
+  /// Concepts the web app (or a shared course) attached to this course.
+  /// Courses made only on the phone have none.
+  List<CourseConcept> conceptsFor(String spaceId) =>
+      conceptsFromRecord(_syncMemory.extras['space:$spaceId']?['concepts']);
+
+  List<StudyCard> dueCardsFor(String spaceId, DateTime now) =>
+      cardsForSpace(spaceId).where((c) => c.due(now)).toList()
+        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+
+  /// The topic a session on this course should ask about: its weakest concept,
+  /// or the course name when it has no concepts yet.
+  CourseConcept topicFor(String spaceId) {
+    final attempts = studyAttempts.where((a) => a['spaceId'] == spaceId);
+    final concept = weakestConcept(conceptsFor(spaceId), attempts);
+    if (concept != null) return concept;
+    final name =
+        studySpaces.where((s) => s.id == spaceId).firstOrNull?.name ?? 'Course';
+    return CourseConcept(conceptSlug(name), name);
+  }
+
+  /// A ready source document of this course, preferring the one the topic
+  /// came from.
+  Document? questionSource(String spaceId, CourseConcept topic) {
+    final space = studySpaces.where((s) => s.id == spaceId).firstOrNull;
+    if (space == null) return null;
+    final ready = [
+      for (final id in space.documentIds)
+        ...documents.where((d) => d.id == id && d.status == 'Ready'),
+    ];
+    return ready.where((d) => d.id == topic.documentId).firstOrNull ??
+        ready.firstOrNull;
+  }
+
+  /// Saves one answer as evidence about a concept. [score] is 0 to 1.
+  Map<String, dynamic> recordAttempt({
+    required String spaceId,
+    required String conceptId,
+    required String kind,
+    required double score,
+    String? ref,
+    DateTime? at,
+  }) {
+    final time = at ?? DateTime.now();
+    final attempt = <String, dynamic>{
+      'id': _newRecordId('attempt', time),
+      'at': time.toUtc().toIso8601String(),
+      'spaceId': spaceId,
+      'conceptId': conceptId,
+      'kind': kind,
+      'score': score,
+      if (ref != null) 'ref': ref,
+    };
+    studyAttempts = [...studyAttempts, attempt];
+    unawaited(persistWorkspace());
+    notifyListeners();
+    return attempt;
+  }
+
+  /// Schedules a card from one of four ratings and records it as an attempt.
+  void rateStudyCard(String id, CardRating rating, {DateTime? now}) {
+    final i = studyCards.indexWhere((c) => c.id == id);
+    if (user == null || i < 0) return;
+    final time = now ?? DateTime.now();
+    final card = studyCards[i];
+    studyCards[i] = card.reviewedWith(rating, time);
+    final concept = _syncMemory.extras['card:$id']?['conceptId'];
+    final space = studySpaces.where((s) => s.id == card.spaceId).firstOrNull;
+    recordAttempt(
+      spaceId: card.spaceId,
+      conceptId:
+          concept is String && concept.isNotEmpty
+              ? concept
+              : conceptSlug(space?.name ?? 'course'),
+      kind: 'card',
+      score: rating.score,
+      ref: id,
+      at: time,
+    );
+  }
+
+  /// Saves a finished session. Nothing is saved for an empty one.
+  Map<String, dynamic>? recordStudySession({
+    required String spaceId,
+    required int minutes,
+    required int cards,
+    required int questions,
+    required int correct,
+    String? conceptId,
+    DateTime? at,
+  }) {
+    if (cards + questions == 0) return null;
+    final time = at ?? DateTime.now();
+    final session = <String, dynamic>{
+      'id': _newRecordId('session', time),
+      'spaceId': spaceId,
+      'at': time.toUtc().toIso8601String(),
+      'minutes': minutes,
+      'cards': cards,
+      'questions': questions,
+      'correct': correct,
+      if (conceptId != null) 'conceptId': conceptId,
+    };
+    studySessions = [...studySessions, session];
+    unawaited(persistWorkspace());
+    notifyListeners();
+    return session;
+  }
+
+  bool sessionDoneToday(String spaceId, DateTime now) => studySessions.any((s) {
+    final at = DateTime.tryParse('${s['at']}')?.toLocal();
+    return s['spaceId'] == spaceId &&
+        at != null &&
+        at.year == now.year &&
+        at.month == now.month &&
+        at.day == now.day;
+  });
+
+  /// The course today's session should be about, or null when there is
+  /// nothing to do: it needs due cards, or a ready source and no session yet
+  /// today.
+  ({StudySpace space, int due, CourseConcept topic, Document? source})?
+  todaysSession(DateTime now) {
+    ({StudySpace space, int due, CourseConcept topic, Document? source})? best;
+    for (final space in studySpaces) {
+      final due = dueCardsFor(space.id, now).length;
+      final topic = topicFor(space.id);
+      final source = questionSource(space.id, topic);
+      final worthDoing =
+          due > 0 || (source != null && !sessionDoneToday(space.id, now));
+      if (!worthDoing) continue;
+      if (best == null || due > best.due) {
+        best = (space: space, due: due, topic: topic, source: source);
+      }
+    }
+    return best;
+  }
+
   void deleteStudyCard(String id) {
     studyCards.removeWhere((c) => c.id == id);
     unawaited(persistWorkspace());
@@ -1405,6 +1746,10 @@ class AppState extends ChangeNotifier {
       return;
     }
     final i = deadlines.indexWhere((d) => d.id == task.id);
+    // Editing a task that came from the web app keeps its shared identity.
+    if (i >= 0 && task.syncId == null && deadlines[i].syncId != null) {
+      task = task.withSyncId(deadlines[i].syncId);
+    }
     if (i >= 0 && task.sourceKey == null && deadlines[i].sourceKey != null) {
       final original = deadlines[i];
       if (original.documentId == task.documentId) {
@@ -1623,6 +1968,8 @@ class AppState extends ChangeNotifier {
     _session++;
     _disposed = true;
     _saveTimer?.cancel();
+    _syncTimer?.cancel();
+    _syncDebounce?.cancel();
     for (final request in _requests.values) {
       if (!request.isCompleted) request.complete();
     }

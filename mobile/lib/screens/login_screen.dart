@@ -83,69 +83,76 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: ColoredBox(
         color: AppColors.paper,
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const FolioLogo(size: 40),
-                    const SizedBox(height: 24),
-                    Text(
-                      isMfa
-                          ? 'Check your inbox'
-                          : (_register
-                              ? 'Create your account'
-                              : 'Sign in to Folio'),
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isMfa
-                          ? 'Enter the 6-digit verification code sent to ${_email.text.trim()}.'
-                          : (_register
-                              ? 'Your documents, notes and revision cards, kept together.'
-                              : 'Pick up your documents, notes and revision where you left them.'),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppColors.card,
-                        borderRadius: AppRadius.cardAll,
-                        border: Border.all(color: AppColors.line),
-                      ),
-                      child: isMfa ? _mfa(state) : _credentials(state),
-                    ),
-                    const SizedBox(height: 16),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.lock_outline_rounded,
-                          size: 14,
-                          color: AppColors.muted,
-                        ),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Your data is encrypted in transit and at rest.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.muted,
-                            ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _BrandHeader(),
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            isMfa
+                                ? 'Check your inbox'
+                                : (_register
+                                    ? 'Create your account'
+                                    : 'Sign in to Folio'),
+                            style: Theme.of(context).textTheme.headlineMedium,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Text(
+                            isMfa
+                                ? 'Enter the 6-digit verification code sent to ${_email.text.trim()}.'
+                                : (_register
+                                    ? 'Your documents, notes and revision cards, kept together.'
+                                    : 'Pick up your documents, notes and revision where you left them.'),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 22),
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: AppColors.card,
+                              borderRadius: AppRadius.cardAll,
+                              border: Border.all(color: AppColors.line),
+                            ),
+                            child: isMfa ? _mfa(state) : _credentials(state),
+                          ),
+                          const SizedBox(height: 16),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 14,
+                                color: AppColors.muted,
+                              ),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Your data is encrypted in transit and at rest.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -244,7 +251,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     dimension: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.card,
                     ),
                   )
                   : Text(_register ? 'Create account' : 'Sign in'),
@@ -333,7 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   dimension: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: AppColors.card,
                   ),
                 )
                 : const Text('Verify and open Folio'),
@@ -384,4 +391,70 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     ),
   );
+}
+
+/// The Deep Acacia sign-in header: wordmark, the line, and the region line.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return ColoredBox(
+      color: AppColors.acacia,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, top + 28, 24, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const FolioMark(size: 34),
+                    const SizedBox(width: 12),
+                    FolioWordmark(size: 34, color: AppColors.archive),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                Semantics(
+                  label: "Don't just learn. Understand.",
+                  excludeSemantics: true,
+                  child: Text.rich(
+                    TextSpan(
+                      style: AppTheme.display(
+                        size: 34,
+                        color: AppColors.archive,
+                      ),
+                      children: [
+                        const TextSpan(text: "Don't just learn.\n"),
+                        TextSpan(
+                          text: 'Understand.',
+                          style: AppTheme.display(
+                            size: 34,
+                            color: AppColors.copper,
+                            italic: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'BORN IN AFRICA. BUILT FOR THE CURIOUS.',
+                  style: AppTheme.mono(
+                    size: 11,
+                    color: AppColors.sage,
+                    letterSpacing: 1.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

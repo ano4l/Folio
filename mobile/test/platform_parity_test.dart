@@ -26,7 +26,7 @@ void main() {
     final ios = AppTheme.light;
     debugDefaultTargetPlatformOverride = null;
     expect(ios.platform, TargetPlatform.iOS); // Never spoof native behavior.
-    expect(AppColors.teal, const Color(0xFF0E7C74));
+    expect(AppColors.teal, const Color(0xFF172F2C));
     expect(ios.colorScheme, android.colorScheme);
     expect(ios.textTheme, android.textTheme);
     expect(ios.appBarTheme, android.appBarTheme);

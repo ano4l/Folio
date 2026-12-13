@@ -107,7 +107,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
     var spaceId = widget.studySpaceId;
     if (spaceId == null) {
       if (state.studySpaces.isEmpty) {
-        _message('Create a space first to keep linked notes.');
+        _message('Create a course first to keep linked notes.');
         return;
       }
       spaceId = await showModalBottomSheet<String>(
@@ -118,7 +118,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
             (sheet) => ListView(
               shrinkWrap: true,
               children: [
-                const ListTile(title: Text('Save passage to a space')),
+                const ListTile(title: Text('Save passage to a course')),
                 for (final space in state.studySpaces)
                   ListTile(
                     title: Text(space.name),
