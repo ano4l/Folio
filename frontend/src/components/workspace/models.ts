@@ -25,6 +25,8 @@ export type Space = {
   name: string;
   documentIds: string[];
   createdAt: string;
+  color?: string;
+  examDate?: string;
 };
 export type Note = {
   id: string;
@@ -35,6 +37,9 @@ export type Note = {
   documentTitle: string;
   sourcePage: number | null;
   createdAt: string;
+  /** Block editor document. `text` stays as its plain-text projection. */
+  content?: unknown[];
+  updatedAt?: string;
 };
 export type Card = {
   id: string;
@@ -48,6 +53,9 @@ export type Card = {
   dueAt: string;
   intervalDays: number;
   reviews: number;
+  ease?: number;
+  lapses?: number;
+  topic?: string;
 };
 export type Question = {
   prompt: string;
@@ -66,6 +74,8 @@ export type Quiz = {
   spaceId: string;
   questions: Question[];
   createdAt: string;
+  topic?: string;
+  difficulty?: string;
 };
 export type Message = {
   id: string;
@@ -86,7 +96,32 @@ export type Task = {
   sourcePage?: number | null;
   excerpt?: string;
   importKey?: string;
+  spaceId?: string;
+  kind?: "task" | "exam";
 };
+export type Highlight = {
+  id: string;
+  documentId: string;
+  page: number | null;
+  text: string;
+  color: string;
+  /** Rectangles as fractions of the page box: [left, top, width, height]. */
+  rects: number[][];
+  createdAt: string;
+};
+export type Recent = {
+  kind: "doc" | "note";
+  id: string;
+  at: string;
+  page?: number | null;
+};
+export type ReviewEvent = {
+  at: string;
+  cardId: string;
+  spaceId: string;
+  rating: number;
+};
+export type Preferences = { language?: string; onboarded?: boolean };
 export type Activity = {
   id: string;
   at: string;
@@ -106,6 +141,10 @@ export type WorkspaceData = {
   dismissedImports: string[];
   activity: Activity[];
   recycled: Pick<VaultDocument, "id" | "title" | "type">[];
+  highlights: Highlight[];
+  recents: Recent[];
+  reviews: ReviewEvent[];
+  preferences: Preferences;
 };
 export const emptyWorkspace = (): WorkspaceData => ({
   spaces: [],
@@ -118,6 +157,10 @@ export const emptyWorkspace = (): WorkspaceData => ({
   dismissedImports: [],
   activity: [],
   recycled: [],
+  highlights: [],
+  recents: [],
+  reviews: [],
+  preferences: {},
 });
 export const newId = () => crypto.randomUUID();
 export const categories = [

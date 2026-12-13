@@ -9,7 +9,7 @@ npx tsc --noEmit
 node --experimental-strip-types --test lib/server/document-pages.test.ts lib/server/openrouter.test.ts lib/server/study-quiz.test.ts lib/server/quiz-provider.test.ts lib/server/admin-policy.test.ts lib/server/answers.test.ts
 node --test lib/server/admin-route.test.mjs
 node --experimental-strip-types --test lib/admin-demo.test.ts
-node --experimental-strip-types --test src/components/workspace/workspace.test.ts
+node --experimental-strip-types --test src/components/workspace/workspace.test.ts src/components/workspace/study.test.ts
 npm run build
 ```
 

@@ -318,7 +318,7 @@ class _DocumentToolsSheetState extends State<DocumentToolsSheet> {
       messenger.showSnackBar(
         SnackBar(
           content: const Text(
-            'PDF uploading. Keep Folio open and track its summary in Documents.',
+            'PDF uploading. Keep Folio open and track its summary in Library.',
           ),
         ),
       );
@@ -371,16 +371,16 @@ class _DocumentToolsSheetState extends State<DocumentToolsSheet> {
               children: [
                 Text(
                   _resultPath == null ? 'Document tools' : 'PDF is ready',
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   _resultPath == null
-                      ? 'Prepare paperwork on your device, then save it for Folio to analyse.'
+                      ? 'Prepare a PDF on your device, then save it for Folio to analyse.'
                       : '$_resultLabel · prepared on this device',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 if (_resultPath == null) ...[
                   if (_busy) ...[
                     const LinearProgressIndicator(),
@@ -443,8 +443,8 @@ class _DocumentToolsSheetState extends State<DocumentToolsSheet> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Files stay on this device until you choose Save to vault & analyse. Each finished PDF must be under 20 MB.',
-                    style: TextStyle(fontSize: 12, color: AppColors.slate),
+                    'Files stay on this device until you choose Save to Library & analyse. Each finished PDF must be under 20 MB.',
+                    style: TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
                 ] else ...[
                   TextField(
@@ -468,7 +468,7 @@ class _DocumentToolsSheetState extends State<DocumentToolsSheet> {
                   FilledButton.icon(
                     onPressed: _busy ? null : _saveToVault,
                     icon: const Icon(CupertinoIcons.cloud_upload),
-                    label: const Text('Save to vault & analyse'),
+                    label: const Text('Save to Library & analyse'),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -508,21 +508,20 @@ class _ToolRow extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: Material(
       color: AppColors.card,
-      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadius.cardAll,
+        side: BorderSide(color: AppColors.line),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(16),
-          ),
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Row(
             children: [
-              Icon(icon, color: AppColors.teal, size: 24),
-              const SizedBox(width: 14),
+              Icon(icon, color: AppColors.slate, size: 20),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,7 +529,9 @@ class _ToolRow extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
                         color: AppColors.ink,
                       ),
                     ),
@@ -538,18 +539,15 @@ class _ToolRow extends StatelessWidget {
                     Text(
                       detail,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
+                        height: 1.3,
                         color: AppColors.slate,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
-                CupertinoIcons.chevron_right,
-                size: 15,
-                color: AppColors.slate,
-              ),
+              const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
             ],
           ),
         ),

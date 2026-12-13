@@ -107,7 +107,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
     var spaceId = widget.studySpaceId;
     if (spaceId == null) {
       if (state.studySpaces.isEmpty) {
-        _message('Create a study space first to keep linked notes.');
+        _message('Create a space first to keep linked notes.');
         return;
       }
       spaceId = await showModalBottomSheet<String>(
@@ -118,7 +118,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
             (sheet) => ListView(
               shrinkWrap: true,
               children: [
-                const ListTile(title: Text('Save passage to a study space')),
+                const ListTile(title: Text('Save passage to a space')),
                 for (final space in state.studySpaces)
                   ListTile(
                     title: Text(space.name),
@@ -167,7 +167,6 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
                   sum + _query.toLowerCase().allMatches(_normalized(p)).length,
             );
     return Scaffold(
-      backgroundColor: AppColors.paper,
       appBar: AppBar(
         title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
@@ -201,7 +200,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Column(
               children: [
                 TextField(
@@ -271,7 +270,10 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
                       const Expanded(
                         child: Text(
                           'Extracted text · page unknown',
-                          style: TextStyle(fontSize: 12),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
                         ),
                       ),
                     IconButton(
@@ -307,16 +309,17 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
                       ),
                     )
                     : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       itemCount: visible.length,
                       itemBuilder: (context, index) {
                         final page = visible[index];
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(20),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
+                            color: AppColors.card,
+                            borderRadius: AppRadius.cardAll,
+                            border: Border.all(color: AppColors.line),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,12 +328,13 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
                                 Text(
                                   'PAGE ${page.number}',
                                   style: const TextStyle(
-                                    color: AppColors.teal,
+                                    color: AppColors.muted,
                                     fontSize: 12,
-                                    letterSpacing: 1,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: .8,
                                   ),
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 8),
                               ],
                               SelectionArea(
                                 onSelectionChanged: (content) {
@@ -359,7 +363,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -418,7 +422,7 @@ class _DocumentReaderScreenState extends State<DocumentReaderScreen> {
       spans.add(
         TextSpan(
           text: text.substring(index, index + query.length),
-          style: const TextStyle(backgroundColor: Color(0xFFFFE9AB)),
+          style: const TextStyle(backgroundColor: AppColors.amberLight),
         ),
       );
       start = index + query.length;

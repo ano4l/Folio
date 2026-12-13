@@ -9,6 +9,13 @@ import 'api_service.dart';
 import 'workspace_store.dart';
 import 'document_deadlines.dart';
 
+/// Shell tabs, in dock order. Capture sits between Spaces and Review but
+/// opens a sheet instead of a page, so it has no index.
+abstract final class FolioTab {
+  static const today = 0, spaces = 1, review = 2, me = 3;
+  static const count = 4;
+}
+
 class AppState extends ChangeNotifier {
   AppState({
     ApiService? api,
@@ -35,9 +42,9 @@ class AppState extends ChangeNotifier {
   Completer<void>? _pendingWorkspaceSave;
   Future<void> _writes = Future.value();
   String cacheError = '';
-  int navigationIndex = 0;
+  int navigationIndex = FolioTab.today;
   void navigate(int index) {
-    navigationIndex = index;
+    navigationIndex = index.clamp(0, FolioTab.count - 1);
     notifyListeners();
   }
 
@@ -254,7 +261,7 @@ class AppState extends ChangeNotifier {
     auditLogs = [];
     selectedDoc = null;
     activeChatDocumentId = null;
-    navigationIndex = 0;
+    navigationIndex = FolioTab.today;
     documentsLoading = false;
     documentsError = '';
     cacheError = '';

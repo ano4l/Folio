@@ -1,5 +1,5 @@
-import FolioApp from "../src/components/FolioApp";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <FolioApp />;
+  redirect("/today");
 }

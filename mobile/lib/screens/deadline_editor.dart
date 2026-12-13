@@ -142,7 +142,7 @@ Future<void> showDeadlineEditor(
     );
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Task saved on this device.')));
+    ).showSnackBar(const SnackBar(content: Text('Task saved.')));
   }
   Future<void>.delayed(const Duration(milliseconds: 400), action.dispose);
 }

@@ -20,13 +20,13 @@ class DocumentUploadActivity extends StatelessWidget {
           uploads.reversed
               .map(
                 (upload) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
                     decoration: BoxDecoration(
                       color: AppColors.card,
                       border: Border.all(color: AppColors.line),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadius.cardAll,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,10 +39,11 @@ class DocumentUploadActivity extends StatelessWidget {
                                   : upload.status == UploadStatus.ready
                                   ? Icons.check_circle_outline
                                   : Icons.info_outline,
+                              size: 20,
                               color:
                                   upload.status == UploadStatus.failed
                                       ? AppColors.danger
-                                      : AppColors.teal,
+                                      : AppColors.slate,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -52,6 +53,7 @@ class DocumentUploadActivity extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
+                                  color: AppColors.ink,
                                 ),
                               ),
                             ),
@@ -61,17 +63,24 @@ class DocumentUploadActivity extends StatelessWidget {
                                 onPressed:
                                     () =>
                                         state.dismissDocumentUpload(upload.id),
-                                icon: const Icon(Icons.close),
-                              ),
+                                icon: const Icon(Icons.close, size: 20),
+                              )
+                            else
+                              const SizedBox(height: 48),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(upload.stage),
+                        Text(
+                          upload.stage,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         if (upload.isRunning) ...[
-                          const SizedBox(height: 12),
-                          const LinearProgressIndicator(minHeight: 3),
                           const SizedBox(height: 8),
-                          const Text('You can keep using Folio.'),
+                          const LinearProgressIndicator(minHeight: 2),
+                          const SizedBox(height: 8),
+                          Text(
+                            'You can keep using Folio.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         ],
                         if (upload.status == UploadStatus.failed ||
                             upload.status == UploadStatus.needsReview)
@@ -105,7 +114,10 @@ class DocumentUploadButton extends StatelessWidget {
     if (uploads.isEmpty) return const SizedBox.shrink();
     final running = uploads.where((u) => u.isRunning).length;
     return IconButton(
-      tooltip: running > 0 ? '$running uploads in progress' : 'Upload results',
+      tooltip:
+          running > 0
+              ? '${running == 1 ? '1 upload' : '$running uploads'} in progress'
+              : 'Upload results',
       icon: Badge(
         label: Text('${running > 0 ? running : uploads.length}'),
         child: Icon(
@@ -131,9 +143,9 @@ class DocumentUploadButton extends StatelessWidget {
                         children: [
                           Text(
                             'Uploads',
-                            style: Theme.of(context).textTheme.headlineSmall,
+                            style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           const DocumentUploadActivity(),
                         ],
                       ),

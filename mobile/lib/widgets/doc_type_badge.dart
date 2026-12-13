@@ -1,60 +1,35 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// A neutral chip naming a document's category.
 class DocTypeBadge extends StatelessWidget {
   final String type;
   const DocTypeBadge({super.key, required this.type});
 
-  static const Map<String, _Style> _styles = {
-    'Funding Award Letter': _Style(
-      'Funding',
-      AppColors.warning,
-      AppColors.warningLight,
-    ),
-    'Bursary Agreement': _Style('Bursary', AppColors.teal, AppColors.tealLight),
-    'Fee Statement': _Style('Fees', AppColors.navy, AppColors.navyLight),
-    'Bank Letter': _Style('Bank', AppColors.purple, AppColors.purpleLight),
-    'Appeal Correspondence': _Style(
-      'Appeal',
-      AppColors.danger,
-      Color(0xFFFFEBEA),
-    ),
+  static const Map<String, String> _shortLabels = {
+    'Funding Award Letter': 'Funding',
+    'Bursary Agreement': 'Bursary',
+    'Fee Statement': 'Fees',
+    'Bank Letter': 'Bank',
+    'Appeal Correspondence': 'Appeal',
   };
 
   @override
-  Widget build(BuildContext context) {
-    final s =
-        _styles[type] ??
-        _Style(
-          type.trim().isEmpty ? 'Document' : type,
-          AppColors.slate,
-          AppColors.paper,
-        );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: s.bg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: s.fg.withValues(alpha: 0.2), width: 0.5),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: const ShapeDecoration(
+      color: AppColors.subtle,
+      shape: StadiumBorder(side: BorderSide(color: AppColors.line)),
+    ),
+    child: Text(
+      _shortLabels[type] ?? (type.trim().isEmpty ? 'Document' : type),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: AppColors.slate,
       ),
-      child: Text(
-        s.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: s.fg,
-          letterSpacing: -0.1,
-        ),
-      ),
-    );
-  }
-}
-
-class _Style {
-  final String label;
-  final Color fg;
-  final Color bg;
-  const _Style(this.label, this.fg, this.bg);
+    ),
+  );
 }

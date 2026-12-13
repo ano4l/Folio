@@ -1,6 +1,17 @@
 # Web App
 
-The web app uses Next.js App Router, React, and TypeScript. `app/page.tsx` mounts `src/components/FolioApp.tsx` for authentication, then `src/components/workspace/Workspace.tsx` for the signed-in app. Shared styles are in `app/globals.css`; fonts are bundled under `public/fonts/`.
+The web app uses Next.js App Router, React, TypeScript and Tailwind CSS. Signed-in routes live in the `app/(app)/` route group: its layout mounts `src/components/app/AppRoot.tsx`, which handles sign-in and then renders the shell (`Shell.tsx`: spaces sidebar, top bar, resizable side pane and tutor dock). `/` redirects to `/today`.
+
+| Route | View |
+|---|---|
+| `/today` | Review queue, deadlines, recently opened items, spaces |
+| `/inbox` | Unfiled documents and dates that need confirming |
+| `/library`, `/doc/[docId]` | All documents; PDF reader with highlights |
+| `/s/[spaceId]/[tab]` | A course: overview, library, notes, practice, progress |
+| `/s/[spaceId]/notes/[noteId]` | Block note editor |
+| `/planner`, `/settings` | Tasks and calendar; account, sync and appearance |
+
+Design tokens (colour, type scale, radii, light and dark themes) are defined once in `app/(app)/app.css` and exposed as Tailwind utilities. Shared primitives are in `src/components/app/ui/`. Fonts are bundled under `public/fonts/` or loaded from the `geist` package. `/admin` keeps the earlier `FolioApp` and its stylesheet, now `app/admin/admin.css`.
 
 ## API
 
@@ -14,13 +25,17 @@ Questions use stored document text and return source references. Quiz requests a
 
 ## Workspace
 
-The web workspace includes course sources, notes and exports, scored quizzes, revision cards, exam plans, document reading and search, source-derived deadlines, a calendar, and local PDF tools. PDF merge, page extraction/removal/rotation, image or text conversion, and DOCX paragraph conversion run in the browser. DOCX conversion does not preserve Word layout.
+Each space holds a course's sources, notes, revision cards and practice history. Documents open in a pdf.js reader (`views/Reader.tsx`) with a selectable text layer; a selection can be highlighted, added to a note with its page link, sent to the tutor or turned into a card. Notes use BlockNote (`views/NoteView.tsx`) with three custom blocks: a linked passage, a flashcard and an inline practice quiz. The tutor dock asks about whatever is open and cites pages. Practice has scheduled card review (`workspace/study.ts`, an SM-2 style scheduler), multiple-choice quizzes and a mistake log; Progress shows per-topic accuracy from recorded answers. Topics are read from headings in the sources. Local PDF tools (merge, reorder, rotate, image/text/DOCX to PDF) run in the browser.
 
-## Client State
+Document thumbnails are rendered from the first page on demand and kept in memory only.
 
-Original documents and their metadata come from the shared API. Courses, notes, cards, quizzes, chat history, tasks, favorites, recycle-bin references and activity are stored in account-bound, encrypted IndexedDB. They survive reloads but do not sync between browsers or to the mobile workspace. Clearing site data removes this local workspace; export anything that needs a separate backup.
+## Client State And Sync
 
-The mobile client has its own encrypted device workspace. Native scanning, biometric app lock, dictation and OS sharing remain platform-specific. Web passkeys use the browser's WebAuthn support; the Security screen distinguishes this from a native app lock.
+Original documents and their metadata come from the shared API. Spaces, notes, cards, quizzes, conversations, highlights, tasks and preferences are kept in account-bound, encrypted IndexedDB so the app opens immediately and tolerates a dropped connection.
+
+The same records sync to the account through `GET`/`PUT /api/v1/workspace` (`workspace/sync-core.ts`, `useSync.ts`). Each record is a row in `workspace_items` with a server-assigned revision. A device pulls rows newer than its cursor, keeps its own version of any record it changed since the last confirmed sync, and uploads the differences. The device activity log is not synced. Until the `workspace_items` migration is applied the route answers 503 with `SYNC_UNAVAILABLE` and the app stays local-only, saying so in Settings.
+
+The mobile client still keeps its own encrypted device workspace and does not use the sync route yet. Native scanning, biometric app lock, dictation and OS sharing remain platform-specific.
 
 See [development](DEVELOPMENT.md), [deployment](VERCEL_SUPABASE.md), and [testing](TESTING.md).
 

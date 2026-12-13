@@ -1,0 +1,384 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/Fraunces-SemiBold.ttf") format("truetype");
+}
+
+/* Design tokens. Six type sizes, three radii, one accent. */
+:root {
+  --canvas: #f7f6f3;
+  --surface: #ffffff;
+  --subtle: #f1f0ec;
+  --hover: rgba(20, 23, 31, 0.05);
+  --selected: rgba(20, 23, 31, 0.08);
+  --line: #e4e2dc;
+  --line-strong: #cfccc4;
+  --ink: #14171f;
+  --ink-2: #4a5160;
+  --ink-3: #7a8090;
+  --accent: #0e7c74;
+  --accent-hover: #0a605e;
+  --accent-soft: #e3f2f0;
+  --on-accent: #ffffff;
+  --amber: #b4690e;
+  --amber-soft: #fbf0dd;
+  --danger: #b3432d;
+  --danger-soft: #fbe9e5;
+  --success: #1e7e34;
+  --success-soft: #e6f4e8;
+  --mark: rgba(250, 204, 21, 0.45);
+  --paper: #ffffff;
+  --overlay: rgba(20, 23, 31, 0.35);
+  --pop-shadow: 0 8px 28px rgba(20, 23, 31, 0.12), 0 2px 6px rgba(20, 23, 31, 0.06);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --canvas: #0f1115;
+  --surface: #16191f;
+  --subtle: #1c2028;
+  --hover: rgba(236, 238, 242, 0.06);
+  --selected: rgba(236, 238, 242, 0.1);
+  --line: #272c36;
+  --line-strong: #363c48;
+  --ink: #eceef2;
+  --ink-2: #a9b0bd;
+  --ink-3: #7b8392;
+  --accent: #3db8ac;
+  --accent-hover: #55c9be;
+  --accent-soft: #12302e;
+  --on-accent: #06201e;
+  --amber: #e0a04a;
+  --amber-soft: #33260f;
+  --danger: #ef7c66;
+  --danger-soft: #3a1a14;
+  --success: #5cc27a;
+  --success-soft: #14301c;
+  --mark: rgba(250, 204, 21, 0.3);
+  --paper: #1c2028;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: "Fraunces", Georgia, serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-mark: var(--mark);
+  --color-paper: var(--paper);
+  --color-overlay: var(--overlay);
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-md: 16px;
+  --text-md--line-height: 24px;
+  --text-lg: 20px;
+  --text-lg--line-height: 28px;
+  --text-xl: 28px;
+  --text-xl--line-height: 34px;
+
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-pop: var(--pop-shadow);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button,
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Tutor answers and other rendered markdown. */
+  .prose-folio {
+    font-size: 14px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+  }
+  .prose-folio > * + * {
+    margin-top: 8px;
+  }
+  .prose-folio h3,
+  .prose-folio h4 {
+    font-weight: 600;
+    margin-top: 14px;
+  }
+  .prose-folio ul {
+    list-style: disc;
+    padding-left: 18px;
+  }
+  .prose-folio ol {
+    list-style: decimal;
+    padding-left: 20px;
+  }
+  .prose-folio li + li {
+    margin-top: 3px;
+  }
+  .prose-folio code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    background: var(--subtle);
+    border-radius: 4px;
+    padding: 1px 4px;
+  }
+  .prose-folio pre {
+    background: var(--subtle);
+    border-radius: 6px;
+    padding: 10px 12px;
+    overflow-x: auto;
+  }
+  .prose-folio pre code {
+    background: none;
+    padding: 0;
+  }
+  .prose-folio blockquote {
+    border-left: 2px solid var(--line-strong);
+    padding-left: 10px;
+    color: var(--ink-2);
+  }
+  .prose-folio a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-folio table {
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .prose-folio th,
+  .prose-folio td {
+    border: 1px solid var(--line);
+    padding: 4px 8px;
+    text-align: left;
+  }
+  .source-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    margin: 0 2px;
+    border-radius: 9999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+  button.source-chip:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .source-chip.unavailable {
+    background: var(--subtle);
+    color: var(--ink-3);
+  }
+
+  /* pdf.js text layer: transparent, selectable text positioned over the canvas. */
+  .textLayer {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    opacity: 1;
+    line-height: 1;
+    text-align: initial;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+    z-index: 2;
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+  }
+  .textLayer :is(span, br) {
+    color: transparent;
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+    user-select: text;
+  }
+  .textLayer > :not(.markedContent),
+  .textLayer .markedContent span:not(.markedContent) {
+    z-index: 1;
+    --font-height: 0;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1;
+    --rotate: 0deg;
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+      scale(var(--min-font-size-inv));
+  }
+  .textLayer .markedContent {
+    display: contents;
+  }
+  .textLayer ::selection {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .textLayer .endOfContent {
+    display: none;
+  }
+
+  /* Block editor, themed with Folio tokens. */
+  .bn-container[data-color-scheme] {
+    --bn-colors-editor-text: var(--ink);
+    --bn-colors-editor-background: transparent;
+    --bn-colors-menu-text: var(--ink);
+    --bn-colors-menu-background: var(--surface);
+    --bn-colors-tooltip-text: var(--surface);
+    --bn-colors-tooltip-background: var(--ink);
+    --bn-colors-hovered-text: var(--ink);
+    --bn-colors-hovered-background: var(--subtle);
+    --bn-colors-selected-text: var(--on-accent);
+    --bn-colors-selected-background: var(--accent);
+    --bn-colors-disabled-text: var(--ink-3);
+    --bn-colors-disabled-background: var(--subtle);
+    --bn-colors-shadow: transparent;
+    --bn-colors-border: var(--line);
+    --bn-colors-side-menu: var(--ink-3);
+    --bn-font-family: var(--font-sans);
+    --bn-border-radius: 6px;
+  }
+  .bn-container .bn-editor {
+    padding-inline: 0;
+    font-size: 15px;
+    line-height: 24px;
+  }
+  .bn-container [data-content-type="heading"] {
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  .bn-container .bn-block-outer {
+    line-height: 24px;
+  }
+  .bn-container .bn-inline-content code {
+    font-family: var(--font-mono);
+    background: var(--subtle);
+    border-radius: 4px;
+    padding: 1px 4px;
+  }
+}
+
+@utility scroll-area {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@utility clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@utility clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+@keyframes folio-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes folio-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes folio-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@utility animate-in {
+  animation: folio-in 0.16s ease-out;
+}
+@utility animate-fade {
+  animation: folio-fade 0.14s ease-out;
+}
+@utility animate-spin-slow {
+  animation: folio-spin 0.9s linear infinite;
+}

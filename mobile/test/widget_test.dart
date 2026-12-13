@@ -16,7 +16,7 @@ void main() {
       ChangeNotifierProvider.value(value: state, child: const FolioApp()),
     );
     await tester.pump();
-    expect(find.text('Your funding paperwork, finally clear.'), findsOneWidget);
+    expect(find.text('Sign in to Folio'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
   });
 
@@ -50,7 +50,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ListTile, 'Documents'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Security'), findsOneWidget);
+    for (final tab in ['Today', 'Spaces', 'Review', 'Me']) {
+      expect(find.widgetWithText(ListTile, tab), findsOneWidget);
+    }
+    expect(find.widgetWithText(FilledButton, 'Capture'), findsOneWidget);
   });
 }

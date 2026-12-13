@@ -14,6 +14,18 @@ import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ai_content.dart';
 import '../widgets/folio_motion.dart';
+import '../widgets/folio_ui.dart';
+import 'documents_screen.dart';
+
+/// The Ask Folio hub as a standalone page, opened from Today and Me.
+class AskFolioPage extends StatelessWidget {
+  const AskFolioPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Ask Folio')),
+    body: const SafeArea(top: false, child: AskAiScreen()),
+  );
+}
 
 class DocumentChatPage extends StatelessWidget {
   const DocumentChatPage({
@@ -21,10 +33,14 @@ class DocumentChatPage extends StatelessWidget {
     this.document,
     this.studySpaceId,
     this.studyMode = false,
+    this.startQuiz = false,
   });
   final Document? document;
   final String? studySpaceId;
   final bool studyMode;
+
+  /// Opens the quiz set-up dialog as soon as the chat is on screen.
+  final bool startQuiz;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -45,6 +61,7 @@ class DocumentChatPage extends StatelessWidget {
             conversation: true,
             studySpaceId: studySpaceId,
             studyMode: studyMode,
+            startQuiz: startQuiz,
           ),
         ),
       ),
@@ -83,11 +100,13 @@ class AskAiScreen extends StatefulWidget {
     this.conversation = false,
     this.studySpaceId,
     this.studyMode = false,
+    this.startQuiz = false,
   });
   final String? documentId;
   final bool conversation;
   final String? studySpaceId;
   final bool studyMode;
+  final bool startQuiz;
   @override
   State<AskAiScreen> createState() => _AskAiScreenState();
 }
@@ -104,6 +123,18 @@ class _AskAiScreenState extends State<AskAiScreen> {
   void initState() {
     super.initState();
     _composerFocus.addListener(_focusChanged);
+    if (widget.startQuiz && widget.documentId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final state = _state;
+        if (!mounted || state == null) return;
+        final ready = state.documents.any(
+          (d) => d.id == widget.documentId && d.status == 'Ready',
+        );
+        if (ready && !state.isChatBusy(widget.documentId)) {
+          _configureQuiz(state);
+        }
+      });
+    }
   }
 
   void _focusChanged() {
@@ -262,26 +293,23 @@ class _AskAiScreenState extends State<AskAiScreen> {
   @override
   Widget build(BuildContext context) {
     context.select<AppState, List<Object?>>(
-      (s) =>
-          widget.conversation || s.navigationIndex == 2
-              ? [
-                ...s.documents,
-                if (widget.conversation) ...[
-                  s.cacheError,
-                  s.isChatBusy(widget.documentId),
-                  s.chatError(widget.documentId),
-                  // Message bodies are observed per message in _LiveMessage so
-                  // a streaming token only rebuilds its own bubble.
-                  for (final message in s.messagesFor(widget.documentId)) ...[
-                    message.id,
-                    message.saved,
-                  ],
-                ] else ...[
-                  for (final doc in s.documents)
-                    s.messagesFor(doc.id).where((m) => m.role == 'user').length,
-                ],
-              ]
-              : const <Object?>[],
+      (s) => [
+        ...s.documents,
+        if (widget.conversation) ...[
+          s.cacheError,
+          s.isChatBusy(widget.documentId),
+          s.chatError(widget.documentId),
+          // Message bodies are observed per message in _LiveMessage so
+          // a streaming token only rebuilds its own bubble.
+          for (final message in s.messagesFor(widget.documentId)) ...[
+            message.id,
+            message.saved,
+          ],
+        ] else ...[
+          for (final doc in s.documents)
+            s.messagesFor(doc.id).where((m) => m.role == 'user').length,
+        ],
+      ],
     );
     final state = context.read<AppState>();
     if (!widget.conversation) return _hub(state);
@@ -299,15 +327,15 @@ class _AskAiScreenState extends State<AskAiScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.only(left: 16, right: 4),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   widget.documentId == null
-                      ? 'All ready documents • separate conversation'
-                      : 'Only this document • saved on this device',
-                  style: Theme.of(context).textTheme.labelMedium,
+                      ? 'Answers from all ready documents'
+                      : 'Answers from this document only',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
               IconButton(
@@ -322,17 +350,13 @@ class _AskAiScreenState extends State<AskAiScreen> {
         ),
         if (widget.studyMode && widget.documentId != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Learn and practise from this source',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const Text(
                   'Quiz questions sample readable text; check important points in the original.',
-                  style: TextStyle(fontSize: 11, color: AppColors.slate),
+                  style: TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
                 const SizedBox(height: 4),
                 SingleChildScrollView(
@@ -413,7 +437,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
                   controller: _scroll,
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   itemCount: messages.isEmpty ? 1 : messages.length,
                   itemBuilder: (context, index) {
                     if (messages.isEmpty) return _welcome(available);
@@ -447,7 +471,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
         ),
         if (error.isNotEmpty && !_savedOnly)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
                 Expanded(
@@ -472,14 +496,11 @@ class _AskAiScreenState extends State<AskAiScreen> {
             duration: FolioMotion.duration(context),
             curve: FolioMotion.curve,
             decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(28),
+              color: colors.surface,
+              borderRadius: AppRadius.cardAll,
               border: Border.all(
                 color:
-                    _composerFocus.hasFocus
-                        ? colors.primary
-                        : colors.outlineVariant,
-                width: 1.2,
+                    _composerFocus.hasFocus ? colors.primary : colors.outline,
               ),
             ),
             child: Padding(
@@ -549,19 +570,24 @@ class _AskAiScreenState extends State<AskAiScreen> {
   Widget _welcome(bool available) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const SizedBox(height: 32),
+      const SizedBox(height: 8),
       Text(
-        _savedOnly ? 'Your saved answers' : 'Make sense of your documents.',
-        style: Theme.of(context).textTheme.headlineSmall,
+        _savedOnly
+            ? 'Saved answers'
+            : widget.documentId == null
+            ? 'Ask across your documents'
+            : 'Ask about this document',
+        style: Theme.of(context).textTheme.titleLarge,
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 4),
       Text(
         _savedOnly
             ? 'Bookmark a useful answer to find it here.'
-            : 'Ask a question in your own words. Check important details against the source before acting.',
+            : 'Answers cite the passages they use. Check important details against the source before acting.',
+        style: Theme.of(context).textTheme.bodySmall,
       ),
       if (!_savedOnly && available) ...[
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         for (final suggestion in [
           'Explain this in plain language',
           'What do I need to do next?',
@@ -582,30 +608,26 @@ class _AskAiScreenState extends State<AskAiScreen> {
   );
 
   Widget _message(ChatMessage message, AppState state) {
-    final theme = Theme.of(context);
     if (message.role == 'user') {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 560),
-          margin: const EdgeInsets.only(left: 32, bottom: 24),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(22),
+          margin: const EdgeInsets.only(left: 32, bottom: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: const BoxDecoration(
+            color: AppColors.subtle,
+            borderRadius: AppRadius.cardAll,
           ),
           child: SelectableText(
             message.text,
-            style: TextStyle(
-              color: theme.colorScheme.onPrimaryContainer,
-              height: 1.5,
-            ),
+            style: const TextStyle(color: AppColors.ink, height: 1.5),
           ),
         ),
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -766,10 +788,10 @@ class _AskAiScreenState extends State<AskAiScreen> {
         if (quiz.completed)
           Container(
             margin: const EdgeInsets.only(top: 4),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
+            padding: const EdgeInsets.all(12),
+            decoration: const BoxDecoration(
+              color: AppColors.tealLight,
+              borderRadius: AppRadius.cardAll,
             ),
             child: Row(
               children: [
@@ -1011,7 +1033,7 @@ class _AskAiScreenState extends State<AskAiScreen> {
                           ? source['excerpt']!
                           : doc?.rawText.isNotEmpty == true
                           ? doc!.rawText
-                          : 'Source text is not available on this device. Open the document in your vault.',
+                          : 'Source text is not available on this device. Open the document in your Library.',
                     ),
                   ],
                 ),
@@ -1111,66 +1133,73 @@ class _AskAiScreenState extends State<AskAiScreen> {
   );
 
   Widget _hub(AppState state) {
+    void openLibrary() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DocumentsScreen()));
     final headers = <Widget>[
-      Text('Ask Folio', style: Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height: 8),
-      const Text(
-        'A conversation for every document. Pick up where you left off.',
-      ),
-      const SizedBox(height: 24),
-      if (state.documents.isEmpty) ...[
-        const Text('Add a document to get started.'),
-        TextButton(
-          onPressed: () => state.navigate(1),
-          child: const Text('Open documents'),
-        ),
-      ],
-    ];
-    final footer = <Widget>[
-      const SizedBox(height: 16),
-      OutlinedButton.icon(
-        onPressed:
-            state.documents.isEmpty
-                ? null
-                : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DocumentChatPage(),
+      if (state.documents.isEmpty)
+        FolioEmptyState(
+          title: 'No documents to ask about',
+          detail: 'Add a document to the Library to start a conversation.',
+          actions: [
+            OutlinedButton(
+              onPressed: openLibrary,
+              child: const Text('Open Library'),
+            ),
+          ],
+        )
+      else ...[
+        FolioRowGroup(
+          children: [
+            FolioRow(
+              icon: Icons.library_books_outlined,
+              title: 'All documents',
+              subtitle: 'Compare and search across everything that is ready',
+              onTap:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DocumentChatPage(),
+                    ),
                   ),
-                ),
-        icon: const Icon(Icons.library_books_outlined),
-        label: const Text('Compare across all documents'),
-      ),
+            ),
+          ],
+        ),
+        const FolioSectionHeader('By document'),
+        const Divider(height: 1),
+      ],
     ];
     return ListView.builder(
       key: const PageStorageKey('chat-hub-scroll'),
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      itemCount: headers.length + state.documents.length + footer.length,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      itemCount: headers.length + state.documents.length,
       itemBuilder: (context, index) {
         if (index < headers.length) return headers[index];
-        final rowIndex = index - headers.length;
-        if (rowIndex >= state.documents.length) {
-          return footer[rowIndex - state.documents.length];
-        }
-        final doc = state.documents[rowIndex];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+        final doc = state.documents[index - headers.length];
+        final questions =
+            state.messagesFor(doc.id).where((m) => m.role == 'user').length;
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.line)),
+          ),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(
+              doc.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            tileColor: Theme.of(context).colorScheme.surfaceContainerLow,
-            leading: const Icon(Icons.chat_bubble_outline),
-            title: Text(doc.title),
             subtitle: Text(
-              doc.status == 'Ready'
-                  ? '${state.messagesFor(doc.id).where((m) => m.role == 'user').length} questions · saved on this device'
-                  : doc.status,
+              doc.status != 'Ready'
+                  ? doc.status
+                  : questions == 0
+                  ? 'No questions yet'
+                  : countLabel(questions, 'question'),
             ),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppColors.muted,
+            ),
             onTap:
                 () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -1205,31 +1234,27 @@ class _QuizQuestionCard extends StatelessWidget {
         selected == null
             ? theme.colorScheme.primary
             : correct
-            ? const Color(0xFF16734B)
+            ? AppColors.success
             : theme.colorScheme.error;
     return Container(
       margin: const EdgeInsets.only(top: 10, bottom: 6),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: theme.colorScheme.surface,
         border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.cardAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'QUESTION $number',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.teal,
-              letterSpacing: 1.1,
-              fontWeight: FontWeight.w700,
-            ),
+            style: theme.textTheme.labelSmall?.copyWith(letterSpacing: .8),
           ),
           const SizedBox(height: 8),
           Text(
             question.prompt,
-            style: theme.textTheme.titleSmall?.copyWith(height: 1.35),
+            style: theme.textTheme.titleMedium?.copyWith(height: 1.35),
           ),
           const SizedBox(height: 12),
           for (var index = 0; index < question.options.length; index++)
@@ -1240,15 +1265,15 @@ class _QuizQuestionCard extends StatelessWidget {
                     selected == null
                         ? theme.colorScheme.surface
                         : index == question.correctIndex
-                        ? const Color(0xFFE7F5EF)
+                        ? AppColors.successLight
                         : index == selected
                         ? theme.colorScheme.errorContainer.withValues(
                           alpha: .65,
                         )
                         : theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: AppRadius.controlAll,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: AppRadius.controlAll,
                   onTap: selected == null ? () => onSelect(index) : null,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 48),
@@ -1257,13 +1282,13 @@ class _QuizQuestionCard extends StatelessWidget {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: AppRadius.controlAll,
                       border: Border.all(
                         color:
                             selected == null
                                 ? theme.colorScheme.outlineVariant
                                 : index == question.correctIndex
-                                ? const Color(0xFF90C9AC)
+                                ? AppColors.success.withValues(alpha: .45)
                                 : index == selected
                                 ? theme.colorScheme.error.withValues(alpha: .45)
                                 : theme.colorScheme.outlineVariant,
@@ -1280,7 +1305,7 @@ class _QuizQuestionCard extends StatelessWidget {
                             color:
                                 selected != null &&
                                         index == question.correctIndex
-                                    ? const Color(0xFF16734B)
+                                    ? AppColors.success
                                     : selected == index
                                     ? theme.colorScheme.error
                                     : theme.colorScheme.surfaceContainerHighest,
@@ -1307,7 +1332,7 @@ class _QuizQuestionCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             question.options[index],
-                            style: theme.textTheme.bodyMedium,
+                            style: theme.textTheme.bodyLarge,
                           ),
                         ),
                       ],

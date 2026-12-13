@@ -14,6 +14,7 @@ import 'package:folio_mobile/services/api_service.dart';
 import 'package:folio_mobile/services/app_state.dart';
 import 'package:folio_mobile/services/processing_recovery.dart';
 import 'package:folio_mobile/theme/app_theme.dart';
+import 'package:folio_mobile/widgets/folio_motion.dart';
 import 'reliability_test.dart' as fixtures;
 
 class UploadApi extends fixtures.FakeApi {
@@ -34,7 +35,7 @@ class UploadApi extends fixtures.FakeApi {
 
 void main() {
   testWidgets(
-    'iPhone upload action stays above the dock with safe area and large text',
+    'iPhone capture action stays inside the safe area and reaches upload at large text',
     (tester) async {
       GoogleFonts.config.allowRuntimeFetching = false;
       tester.view.devicePixelRatio = 1;
@@ -44,7 +45,7 @@ void main() {
       final state = fixtures.stateFor(
         fixtures.FakeApi(),
         fixtures.MemoryStore(),
-      )..navigationIndex = 1;
+      );
       addTearDown(state.dispose);
       for (final scale in [1.0, 1.6]) {
         await tester.pumpWidget(
@@ -66,22 +67,28 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final button = find.byType(FloatingActionButton);
-        final dock =
+        final capture =
             find
-                .ancestor(of: find.text('Docs'), matching: find.byType(InkWell))
+                .ancestor(
+                  of: find.text('Capture'),
+                  matching: find.byType(InkWell),
+                )
                 .first;
+        // The dock keeps its buttons clear of the home indicator, and tab
+        // content ends where the dock begins.
+        expect(tester.getRect(capture).bottom, lessThanOrEqualTo(844 - 34));
         expect(
-          tester.getRect(button).bottom,
-          lessThan(tester.getRect(dock).top),
+          tester.getRect(find.byType(FolioTabStack)).bottom,
+          lessThanOrEqualTo(tester.getRect(capture).top),
         );
-        await tester.tap(button);
+        await tester.tap(capture);
         await tester.pumpAndSettle();
-        expect(find.text('Secure Paperwork Upload'), findsOneWidget);
+        await tester.tap(find.text('Upload file'));
+        await tester.pumpAndSettle();
+        expect(find.text('Upload document'), findsOneWidget);
+        expect(find.text('Scan pages with camera'), findsOneWidget);
         // Dismiss using the route so the next scale verifies the same screen.
-        Navigator.of(
-          tester.element(find.text('Secure Paperwork Upload')),
-        ).pop();
+        Navigator.of(tester.element(find.text('Upload document'))).pop();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }

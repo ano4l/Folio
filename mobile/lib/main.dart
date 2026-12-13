@@ -138,7 +138,7 @@ class _AuthenticatedGateState extends State<_AuthenticatedGate>
           (context) => AlertDialog(
             title: const Text('Enable biometric unlock?'),
             content: const Text(
-              'Protect your Folio vault with Face ID or fingerprint the next time you open the app.',
+              'Protect Folio with Face ID or fingerprint the next time you open the app.',
             ),
             actions: [
               TextButton(
@@ -179,7 +179,7 @@ class _AuthenticatedGateState extends State<_AuthenticatedGate>
     setState(() => _authenticating = true);
     try {
       final success = await _auth.authenticate(
-        localizedReason: 'Unlock your encrypted Folio vault',
+        localizedReason: 'Unlock Folio',
         options: const AuthenticationOptions(
           biometricOnly: true,
           stickyAuth: true,
@@ -201,38 +201,30 @@ class _AuthenticatedGateState extends State<_AuthenticatedGate>
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(24),
           child: Column(
             children: [
               const Align(
                 alignment: Alignment.centerLeft,
-                child: FolioLogo(size: 48),
+                child: FolioLogo(size: 40),
               ),
               const Spacer(),
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  color: AppColors.tealLight,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.fingerprint_rounded,
-                  size: 46,
-                  color: AppColors.teal,
-                ),
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 32,
+                color: AppColors.slate,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Text(
                 'Folio is locked',
-                style: Theme.of(context).textTheme.headlineLarge,
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Verify your fingerprint or face to reopen your private document vault.',
+                'Verify your fingerprint or face to continue.',
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               ElevatedButton.icon(
                 onPressed: _authenticating ? null : _unlock,
                 icon:
@@ -254,7 +246,7 @@ class _AuthenticatedGateState extends State<_AuthenticatedGate>
               const Spacer(),
               const Text(
                 'Your biometric data stays on this device.',
-                style: TextStyle(fontSize: 12, color: AppColors.slate),
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ],
           ),
@@ -272,7 +264,7 @@ class _LaunchScreen extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FolioLogo(size: 56),
+          FolioLogo(size: 48),
           SizedBox(height: 20),
           CircularProgressIndicator(strokeWidth: 2),
         ],

@@ -46,12 +46,11 @@ class _DocumentTextListState extends State<DocumentTextList> {
   Widget build(BuildContext context) => SelectionArea(
     child: ListView.builder(
       key: const PageStorageKey('document-extracted-text'),
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       itemCount: _sections.length,
       itemBuilder:
-          (context, index) => Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          (context, index) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(_sections[index], style: widget.style),
           ),
     ),

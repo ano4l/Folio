@@ -11,13 +11,15 @@ import '../theme/app_theme.dart';
 import '../widgets/folio_logo.dart';
 import '../widgets/folio_motion.dart';
 import '../widgets/document_upload_activity.dart';
-import 'ask_ai_screen.dart';
-import 'dashboard_screen.dart';
-import 'deadlines_screen.dart';
+import 'capture_sheet.dart';
 import 'documents_screen.dart';
-import 'security_screen.dart';
+import 'me_screen.dart';
+import 'review_screen.dart';
 import 'study_screen.dart';
+import 'today_screen.dart';
 
+/// The signed-in shell: Today, Spaces, Capture, Review and Me. Capture opens
+/// a sheet; the other four are pages indexed by [FolioTab].
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
   @override
@@ -27,24 +29,22 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int get _index => context.read<AppState>().navigationIndex;
 
-  static const _items = [
-    _NavItem('Home', CupertinoIcons.house, CupertinoIcons.house_fill),
-    _NavItem(
-      'Documents',
-      CupertinoIcons.doc_text,
-      CupertinoIcons.doc_text_fill,
+  static const _tabs = [
+    _Tab('Today', Icons.today_outlined, Icons.today),
+    _Tab(
+      'Spaces',
+      Icons.collections_bookmark_outlined,
+      Icons.collections_bookmark,
     ),
-    _NavItem(
-      'Ask AI',
-      CupertinoIcons.chat_bubble_2,
-      CupertinoIcons.chat_bubble_2_fill,
-    ),
-    _NavItem(
-      'Deadlines',
-      CupertinoIcons.calendar,
-      CupertinoIcons.calendar_today,
-    ),
-    _NavItem('Security', CupertinoIcons.shield, CupertinoIcons.shield_fill),
+    _Tab('Review', Icons.style_outlined, Icons.style),
+    _Tab('Me', Icons.person_outline, Icons.person),
+  ];
+
+  static const _screens = <Widget>[
+    TodayScreen(),
+    SpacesScreen(),
+    ReviewScreen(),
+    MeScreen(),
   ];
 
   void _select(int index) {
@@ -53,24 +53,15 @@ class _MainShellState extends State<MainShell> {
     context.read<AppState>().navigate(index);
   }
 
-  late final List<Widget> _screens = [
-    DashboardScreen(
-      onAskTap: () => _select(2),
-      onStudyTap:
-          () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const StudyScreen())),
-    ),
-    const DocumentsScreen(),
-    const AskAiScreen(),
-    const DeadlinesScreen(),
-    const SecurityScreen(),
-  ];
+  void _capture() {
+    HapticFeedback.selectionClick();
+    showCaptureSheet(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    context.select<AppState, (int, int, String?)>(
-      (s) => (s.navigationIndex, s.pendingCount, s.user?.id),
+    context.select<AppState, (int, String?)>(
+      (s) => (s.navigationIndex, s.user?.id),
     );
     final state = context.read<AppState>();
     final media = MediaQuery.of(context);
@@ -86,23 +77,28 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       // Reserve the dock's measured height, including safe area and text scale,
-      // so nested screens' floating actions never sit underneath its buttons.
+      // so tab content never sits underneath its buttons.
       extendBody: false,
       body: SafeArea(
         bottom: false,
         child: Row(
           children: [
             if (expanded)
-              _NavigationRail(index: _index, onSelect: _select, state: state),
+              _SideRail(
+                index: _index,
+                onSelect: _select,
+                onCapture: _capture,
+                email: state.user?.email ?? '',
+              ),
             if (hinge != null) SizedBox(width: hinge.bounds.width),
             Expanded(
               child: Column(
                 children: [
-                  _TopBar(title: _items[_index].label, state: state),
+                  _TopBar(title: _tabs[_index].label),
                   Expanded(
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
+                        constraints: const BoxConstraints(maxWidth: 760),
                         child: FolioTabStack(index: _index, children: _screens),
                       ),
                     ),
@@ -117,7 +113,13 @@ class _MainShellState extends State<MainShell> {
       // it, which avoids the dock popping out and the body re-laying out on
       // every focus change.
       bottomNavigationBar:
-          expanded ? null : _BottomDock(index: _index, onSelect: _select),
+          expanded
+              ? null
+              : _BottomDock(
+                index: _index,
+                onSelect: _select,
+                onCapture: _capture,
+              ),
     );
   }
 
@@ -141,8 +143,8 @@ class _MainShellState extends State<MainShell> {
     super.dispose();
   }
 
-  /// Opening a document pushes a full page with a native transition instead of
-  /// swapping content inside the Documents tab under the shell header.
+  /// Opening a document pushes a full page with a native transition, on top of
+  /// whichever tab or page asked for it.
   void _syncDocumentRoute() {
     if (!mounted) return;
     final doc = _state?.selectedDoc;
@@ -177,156 +179,35 @@ class _DocumentDetailRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final doc = context.select<AppState, Document?>((s) => s.selectedDoc);
-    if (doc == null) return const Scaffold(backgroundColor: AppColors.paper);
+    if (doc == null) return const Scaffold();
     return DocumentDetailView(key: ValueKey(doc.id), doc: doc);
   }
 }
 
 class _TopBar extends StatelessWidget {
   final String title;
-  final AppState state;
-  const _TopBar({required this.title, required this.state});
+  const _TopBar({required this.title});
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 58,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      border: const Border(
-        bottom: BorderSide(color: AppColors.line, width: .5),
-      ),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Study spaces',
-          onPressed:
-              () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const StudyScreen()),
-              ),
-          icon: const Icon(CupertinoIcons.book, size: 21),
-        ),
-        const DocumentUploadButton(),
-        _NotificationButton(state: state),
-        const SizedBox(width: 4),
-        _ProfileButton(state: state),
-      ],
-    ),
-  );
-}
-
-class _NotificationButton extends StatelessWidget {
-  final AppState state;
-  const _NotificationButton({required this.state});
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: '${state.pendingCount} pending notifications',
-    child: Stack(
-      children: [
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            _showNotifications(context, state);
-          },
-          icon: const Icon(CupertinoIcons.bell, size: 21),
-        ),
-        if (state.pendingCount > 0)
-          Positioned(
-            right: 8,
-            top: 7,
-            child: Container(
-              width: 16,
-              height: 16,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.danger,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '${state.pendingCount}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-}
-
-class _ProfileButton extends StatelessWidget {
-  final AppState state;
-  const _ProfileButton({required this.state});
-
-  @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-    tooltip: 'Account',
-    offset: const Offset(0, 48),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    onSelected: (value) {
-      if (value == 'logout') state.logout();
-    },
-    itemBuilder:
-        (_) => [
-          PopupMenuItem(
-            enabled: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  state.user?.displayName ?? 'Student',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  state.user?.email ?? '',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const PopupMenuDivider(),
-          const PopupMenuItem(
-            value: 'logout',
-            child: Row(
-              children: [
-                Icon(CupertinoIcons.power, color: AppColors.danger, size: 18),
-                SizedBox(width: 10),
-                Text('Sign out', style: TextStyle(color: AppColors.danger)),
-              ],
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 56),
     child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: CircleAvatar(
-        radius: 16,
-        backgroundColor: AppColors.teal,
-        child: Text(
-          _initials(state.user?.displayName ?? 'Student'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
+      padding: const EdgeInsets.only(left: 16, right: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
           ),
-        ),
+          const DocumentUploadButton(),
+        ],
       ),
     ),
   );
@@ -335,79 +216,39 @@ class _ProfileButton extends StatelessWidget {
 class _BottomDock extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
-  const _BottomDock({required this.index, required this.onSelect});
+  final VoidCallback onCapture;
+  const _BottomDock({
+    required this.index,
+    required this.onSelect,
+    required this.onCapture,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final tabs = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-      child: Row(
-        children: List.generate(_MainShellState._items.length, (itemIndex) {
-          final item = _MainShellState._items[itemIndex];
-          return Expanded(
-            child: _DockItem(
-              item: item,
-              selected: index == itemIndex,
-              onTap: () => onSelect(itemIndex),
-            ),
-          );
-        }),
+    Widget tab(int tabIndex) => Expanded(
+      child: _DockItem(
+        tab: _MainShellState._tabs[tabIndex],
+        selected: index == tabIndex,
+        onTap: () => onSelect(tabIndex),
       ),
     );
-    if (Theme.of(context).platform != TargetPlatform.iOS) {
-      return Container(
-        decoration: const BoxDecoration(
-          color: AppColors.card,
-          border: Border(top: BorderSide(color: AppColors.line)),
-        ),
-        child: SafeArea(top: false, child: tabs),
-      );
-    }
-    final highContrast = MediaQuery.highContrastOf(context);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: RepaintBoundary(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              // A luminous glass-style shell without a backdrop texture pass
-              // on every scroll frame. Keep contrast independent of content.
-              gradient:
-                  highContrast
-                      ? null
-                      : const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFFDFEFE),
-                          Color(0xFFF0F6F5),
-                          Color(0xFFE5EEEC),
-                        ],
-                        stops: [0, .6, 1],
-                      ),
-              color: highContrast ? AppColors.card : null,
-              borderRadius: BorderRadius.circular(34),
-              border: Border.all(
-                color:
-                    highContrast
-                        ? AppColors.slate
-                        : Colors.white.withValues(alpha: .9),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.ink.withValues(alpha: .1),
-                  blurRadius: 18,
-                  offset: const Offset(0, 5),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: .75),
-                  blurRadius: 1,
-                  offset: const Offset(0, -1),
-                ),
-              ],
-            ),
-            child: tabs,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.card,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            children: [
+              tab(FolioTab.today),
+              tab(FolioTab.spaces),
+              Expanded(child: _CaptureDockItem(onTap: onCapture)),
+              tab(FolioTab.review),
+              tab(FolioTab.me),
+            ],
           ),
         ),
       ),
@@ -415,63 +256,53 @@ class _BottomDock extends StatelessWidget {
   }
 }
 
-class _DockItem extends StatelessWidget {
-  final _NavItem item;
-  final bool selected;
-  final VoidCallback onTap;
-  const _DockItem({
-    required this.item,
-    required this.selected,
+/// Icon over label, sized so every dock entry shares one baseline. The label
+/// shrinks instead of wrapping at large text sizes.
+class _DockEntry extends StatelessWidget {
+  const _DockEntry({
+    required this.label,
+    required this.color,
+    required this.weight,
+    required this.icon,
     required this.onTap,
+    this.selected,
   });
+  final String label;
+  final Color color;
+  final FontWeight weight;
+  final Widget icon;
+  final VoidCallback onTap;
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) => Semantics(
     selected: selected,
     button: true,
-    label: item.label,
+    label: label,
+    onTap: onTap,
+    excludeSemantics: true,
     child: InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: AppRadius.controlAll,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: FolioMotion.duration(context, 120),
-        curve: FolioMotion.curve,
-        constraints: const BoxConstraints(minHeight: 58),
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 1),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(29),
-          border: Border.all(
-            color: selected ? AppColors.line : Colors.transparent,
-          ),
-          boxShadow:
-              selected
-                  ? const [
-                    BoxShadow(
-                      color: Color(0x100B132B),
-                      blurRadius: 4,
-                      offset: Offset(0, 2),
-                    ),
-                  ]
-                  : const [],
-        ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              selected ? item.activeIcon : item.icon,
-              size: 22,
-              color: selected ? AppColors.tealAccent : AppColors.slate,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              item.label == 'Documents' ? 'Docs' : item.label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: selected ? AppColors.tealAccent : AppColors.slate,
+            SizedBox(height: 28, child: Center(child: icon)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.2,
+                  fontWeight: weight,
+                  color: color,
+                ),
               ),
             ),
           ],
@@ -481,162 +312,140 @@ class _DockItem extends StatelessWidget {
   );
 }
 
-class _NavigationRail extends StatelessWidget {
+class _DockItem extends StatelessWidget {
+  final _Tab tab;
+  final bool selected;
+  final VoidCallback onTap;
+  const _DockItem({
+    required this.tab,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.teal : AppColors.slate;
+    return _DockEntry(
+      label: tab.label,
+      color: color,
+      weight: selected ? FontWeight.w600 : FontWeight.w500,
+      selected: selected,
+      onTap: onTap,
+      icon: Icon(selected ? tab.activeIcon : tab.icon, size: 22, color: color),
+    );
+  }
+}
+
+/// The centre dock entry. It is the app's primary action, so it carries the
+/// accent fill; it opens the capture sheet instead of selecting a page.
+class _CaptureDockItem extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CaptureDockItem({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => _DockEntry(
+    label: 'Capture',
+    color: AppColors.ink,
+    weight: FontWeight.w600,
+    onTap: onTap,
+    icon: const DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.teal,
+        borderRadius: AppRadius.controlAll,
+      ),
+      child: SizedBox(
+        width: 44,
+        height: 28,
+        child: Icon(Icons.add, size: 20, color: Colors.white),
+      ),
+    ),
+  );
+}
+
+class _SideRail extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
-  final AppState state;
-  const _NavigationRail({
+  final VoidCallback onCapture;
+  final String email;
+  const _SideRail({
     required this.index,
     required this.onSelect,
-    required this.state,
+    required this.onCapture,
+    required this.email,
   });
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 250,
-    padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
-    decoration: const BoxDecoration(color: AppColors.ink),
+    width: 232,
+    padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+    decoration: const BoxDecoration(
+      color: AppColors.card,
+      border: Border(right: BorderSide(color: AppColors.line)),
+    ),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: FolioLogo(size: 38, light: true),
+        const Padding(
+          padding: EdgeInsets.only(left: 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FolioLogo(size: 32),
+          ),
         ),
-        const SizedBox(height: 28),
-        ...List.generate(_MainShellState._items.length, (itemIndex) {
-          final item = _MainShellState._items[itemIndex];
-          final selected = itemIndex == index;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: onCapture,
+          icon: const Icon(Icons.add, size: 20),
+          label: const Text('Capture'),
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < _MainShellState._tabs.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
             child: ListTile(
-              minTileHeight: 48,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+              minTileHeight: 44,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadius.controlAll,
               ),
-              selected: selected,
-              selectedTileColor: Colors.white.withValues(alpha: .1),
+              selected: i == index,
+              selectedTileColor: AppColors.subtle,
               leading: Icon(
-                selected ? item.activeIcon : item.icon,
-                color: selected ? Colors.white : Colors.white60,
-                size: 21,
+                i == index
+                    ? _MainShellState._tabs[i].activeIcon
+                    : _MainShellState._tabs[i].icon,
+                color: i == index ? AppColors.teal : AppColors.slate,
+                size: 20,
               ),
               title: Text(
-                item.label,
+                _MainShellState._tabs[i].label,
                 style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? Colors.white : Colors.white70,
+                  fontSize: 15,
+                  fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
+                  color: i == index ? AppColors.ink : AppColors.slate,
                 ),
               ),
-              onTap: () => onSelect(itemIndex),
+              onTap: () => onSelect(i),
             ),
-          );
-        }),
+          ),
         const Spacer(),
-        Text(
-          state.user?.email ?? '',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, color: Colors.white54),
+        Padding(
+          padding: const EdgeInsets.only(left: 4),
+          child: Text(
+            email,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          ),
         ),
       ],
     ),
   );
 }
 
-void _showNotifications(BuildContext context, AppState state) {
-  final pending = state.deadlines.where((item) => !item.completed).toList();
-  showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    backgroundColor: AppColors.paper,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder:
-        (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Notifications',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(
-                        CupertinoIcons.xmark_circle_fill,
-                        color: AppColors.slate,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (pending.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 28),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            CupertinoIcons.check_mark_circled_solid,
-                            color: AppColors.success,
-                            size: 34,
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            'You’re all caught up',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'No pending deadlines.',
-                            style: TextStyle(color: AppColors.slate),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else
-                  ...pending.map(
-                    (item) => ListTile(
-                      leading: const Icon(
-                        CupertinoIcons.calendar,
-                        color: AppColors.warning,
-                      ),
-                      title: Text(item.action),
-                      subtitle: Text('${item.doc} · ${item.due}'),
-                      trailing: Text('${item.days}d'),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-  );
-}
-
-String _initials(String name) =>
-    name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part[0].toUpperCase())
-        .join();
-
-class _NavItem {
+class _Tab {
   final String label;
   final IconData icon;
   final IconData activeIcon;
-  const _NavItem(this.label, this.icon, this.activeIcon);
+  const _Tab(this.label, this.icon, this.activeIcon);
 }

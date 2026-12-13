@@ -11,6 +11,8 @@ This is the active pilot deployment path. Vercel runs the Next.js web app and se
 
 Browser clients have no direct table policies. Vercel routes validate the Folio session and owner before using the service role. The publishable key is used only for signed browser-to-Storage upload.
 
+Cross-device sync of notes, cards, quizzes and tasks needs `supabase/migrations/202612130003_workspace_sync.sql`, run the same way. It adds one table, `workspace_items`, with Row Level Security enabled and no client policies. Until it is applied the web app keeps study data on the device only and reports that in Settings; nothing else is affected.
+
 ## 2. Configure providers
 
 1. Verify a sending domain in Resend and set `EMAIL_FROM` to an address on it.

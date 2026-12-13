@@ -7,7 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:folio_mobile/main.dart';
 import 'package:folio_mobile/screens/main_shell.dart';
-import 'package:folio_mobile/screens/dashboard_screen.dart';
+import 'package:folio_mobile/screens/today_screen.dart';
 import 'package:folio_mobile/screens/ask_ai_screen.dart';
 import 'package:folio_mobile/services/app_state.dart';
 import 'package:folio_mobile/services/share_text.dart';
@@ -51,10 +51,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.text('Your funding paperwork, finally clear.'),
-          findsOneWidget,
-        );
+        expect(find.text('Sign in to Folio'), findsOneWidget);
         final theme = Theme.of(tester.element(find.text('Sign in')));
         expect(theme.scaffoldBackgroundColor, AppColors.paper);
         expect(
@@ -82,7 +79,7 @@ void main() {
             value: state,
             child: MaterialApp(
               theme: AppTheme.light,
-              home: const Scaffold(body: DashboardScreen()),
+              home: const Scaffold(body: TodayScreen()),
             ),
           ),
         );
@@ -138,7 +135,12 @@ void main() {
           await tester.pumpWidget(app(const MainShell()));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          for (final index in [1, 2, 3, 4, 0]) {
+          for (final index in [
+            FolioTab.spaces,
+            FolioTab.review,
+            FolioTab.me,
+            FolioTab.today,
+          ]) {
             state.navigate(index);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);

@@ -63,7 +63,7 @@ export function AnswerMarkdown({
           return createElement(
             "span",
             {
-              className: "ws-inline-source unavailable",
+              className: "source-chip ws-inline-source unavailable",
               title: "Source details unavailable",
             },
             children,
@@ -73,7 +73,7 @@ export function AnswerMarkdown({
           "button",
           {
             type: "button",
-            className: "ws-inline-source",
+            className: "source-chip ws-inline-source",
             title: label,
             "aria-label": `Open source: ${label}`,
             onClick: () => openSource(citation.documentId, citation.page),

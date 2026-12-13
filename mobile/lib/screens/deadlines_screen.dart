@@ -11,7 +11,18 @@ import '../models/document.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/folio_motion.dart';
-import '../widgets/glass_container.dart';
+import '../widgets/folio_ui.dart';
+import 'documents_screen.dart';
+
+/// Deadlines as a standalone page, opened from Today and Me.
+class DeadlinesPage extends StatelessWidget {
+  const DeadlinesPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Deadlines')),
+    body: const SafeArea(top: false, child: DeadlinesScreen()),
+  );
+}
 
 class DeadlinesScreen extends StatefulWidget {
   const DeadlinesScreen({super.key});
@@ -132,9 +143,7 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          task.completed
-              ? 'Task completed. One less thing to remember.'
-              : 'Task moved back to your list.',
+          task.completed ? 'Task completed.' : 'Task moved back to your list.',
         ),
         action: SnackBarAction(
           label: 'Undo',
@@ -186,14 +195,11 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
   @override
   Widget build(BuildContext context) {
     context.select<AppState, List<Object?>>(
-      (s) =>
-          s.navigationIndex == 3
-              ? [
-                ...s.deadlines.map((d) => (d, d.completed)),
-                ...s.documents,
-                ...s.deadlineDateReviews,
-              ]
-              : const <Object?>[],
+      (s) => [
+        ...s.deadlines.map((d) => (d, d.completed)),
+        ...s.documents,
+        ...s.deadlineDateReviews,
+      ],
     );
     final state = context.read<AppState>();
     final theme = Theme.of(context);
@@ -256,30 +262,30 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
     ];
     final headers = <Widget>[
       Text(
-        'A little more peace of mind.',
-        style: theme.textTheme.headlineMedium,
-      ),
-      const SizedBox(height: 8),
-      Text(
         allPending.isEmpty
-            ? 'Your next steps, all in one place.'
-            : '${allPending.length} ${allPending.length == 1 ? 'task' : 'tasks'} to take care of. Start with what matters next.',
-        style: theme.textTheme.bodyMedium,
+            ? 'No open tasks'
+            : countLabel(allPending.length, 'open task'),
+        style: theme.textTheme.bodySmall,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       if (state.deadlineDateReviews.isNotEmpty)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.event_note_outlined),
-          title: Text(
-            '${state.deadlineDateReviews.length} document dates need review',
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FolioRowGroup(
+            children: [
+              FolioRow(
+                icon: Icons.event_note_outlined,
+                title:
+                    '${countLabel(state.deadlineDateReviews.length, 'document date')} to review',
+                subtitle: 'Confirm unclear dates and missing years.',
+                onTap: () => _reviewDates(state),
+              ),
+            ],
           ),
-          subtitle: const Text('Confirm unclear dates and missing years.'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _reviewDates(state),
         ),
       Wrap(
         spacing: 8,
+        runSpacing: 8,
         children: [
           FilledButton.icon(
             onPressed: () => showDeadlineEditor(context),
@@ -296,10 +302,10 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       TextField(
         decoration: const InputDecoration(
-          hintText: 'Find a task or source',
+          hintText: 'Search tasks',
           prefixIcon: Icon(Icons.search),
         ),
         onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
@@ -312,7 +318,7 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
           onSelected: (v) => setState(() => _highOnly = v),
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 4),
       Align(
         alignment: Alignment.centerLeft,
         child: SegmentedButton<bool>(
@@ -334,7 +340,7 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
               (value) => setState(() => _calendar = value.single),
         ),
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 16),
       AnimatedSize(
         duration: FolioMotion.duration(context, 220),
         curve: FolioMotion.curve,
@@ -342,9 +348,9 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
         child:
             _calendar
                 ? Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: GlassContainer(
-                    padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: FolioCard(
+                    padding: const EdgeInsets.all(8),
                     child: TableCalendar<Deadline>(
                       firstDay: DateTime(1900),
                       lastDay: DateTime(2200, 12, 31),
@@ -407,56 +413,40 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
           ),
         ),
       if (pending.isEmpty)
-        GlassContainer(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.event_available_outlined,
-                color: AppColors.teal,
-                size: 32,
+        FolioEmptyState(
+          title:
+              _calendar && _selectedDay != null
+                  ? 'Nothing due on this day'
+                  : state.deadlines.isEmpty
+                  ? 'No tasks yet'
+                  : 'All caught up',
+          detail:
+              _calendar && _selectedDay != null
+                  ? 'Choose another day or clear the date filter.'
+                  : 'Open a document and add a task with a date you’ve checked.',
+          actions: [
+            if (!_calendar || _selectedDay == null)
+              OutlinedButton(
+                onPressed:
+                    () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DocumentsScreen(),
+                      ),
+                    ),
+                child: const Text('Open Library'),
               ),
-              const SizedBox(height: 16),
-              Text(
-                _calendar && _selectedDay != null
-                    ? 'Nothing due on this day.'
-                    : state.deadlines.isEmpty
-                    ? 'Turn paperwork into a plan.'
-                    : 'You’re all caught up.',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _calendar && _selectedDay != null
-                    ? 'Choose another day or clear the date filter.'
-                    : 'Open a document and add a task with a date you’ve checked.',
-              ),
-              if (!_calendar || _selectedDay == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: TextButton.icon(
-                    onPressed: () => state.navigate(1),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Open documents'),
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
     ];
     final footer = <Widget>[
       if (done.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: GlassContainer(
+          child: FolioCard(
             padding: EdgeInsets.zero,
             child: ExpansionTile(
               key: const PageStorageKey('completed-tasks'),
-              shape: const Border(),
-              collapsedShape: const Border(),
               title: Text('Completed · ${done.length}'),
-              subtitle: const Text('A little progress, kept here.'),
               children: [
                 for (final task in done)
                   ListTile(
@@ -470,7 +460,7 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
                     subtitle: Text(task.doc),
                     leading: const Icon(
                       Icons.check_circle,
-                      color: AppColors.teal,
+                      color: AppColors.success,
                     ),
                     trailing: IconButton(
                       tooltip: 'Mark incomplete',
@@ -484,14 +474,14 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
         ),
       const SizedBox(height: 16),
       Text(
-        'Saved on this device. Calendar export creates all-day events; your calendar app controls reminders.',
+        'Calendar export creates all-day events; your calendar app controls reminders.',
         style: theme.textTheme.bodySmall,
       ),
     ];
 
     return ListView.builder(
       key: const PageStorageKey('deadlines-scroll'),
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       itemCount: headers.length + rows.length + footer.length,
       itemBuilder: (context, index) {
         if (index < headers.length) return headers[index];
@@ -500,15 +490,10 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
         final entry = rows[rowIndex];
         if (entry.label != null) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                Text(
-                  entry.label!,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+                Text(entry.label!, style: theme.textTheme.titleMedium),
                 const SizedBox(width: 8),
                 Text('${entry.count}', style: theme.textTheme.labelMedium),
               ],
@@ -518,7 +503,7 @@ class _DeadlinesScreenState extends State<DeadlinesScreen> {
         final task = entry.task;
         if (task == null) return const SizedBox(height: 12);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 8),
           child: _TaskRow(
             key: ValueKey(task.id),
             task: task,
@@ -571,9 +556,9 @@ class _TaskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final urgent = task.days <= 0;
-    return GlassContainer(
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+    final overdue = task.days < 0;
+    return FolioCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -581,14 +566,8 @@ class _TaskRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  task.action,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                Text(task.action, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 4),
                 Text(
                   task.days < 0
                       ? '${-task.days} ${task.days == -1 ? 'day' : 'days'} overdue'
@@ -597,8 +576,8 @@ class _TaskRow extends StatelessWidget {
                       : task.dueDate == null
                       ? task.due
                       : DateFormat('EEE, d MMM').format(task.dueDate!),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: urgent ? AppColors.danger : AppColors.teal,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: overdue ? AppColors.danger : AppColors.amber,
                   ),
                 ),
                 if (task.severity == 'high')
@@ -658,7 +637,7 @@ class _TaskRow extends StatelessWidget {
             onPressed: onToggle,
             icon: const Icon(
               Icons.radio_button_unchecked,
-              color: AppColors.teal,
+              color: AppColors.slate,
             ),
           ),
         ],

@@ -81,14 +81,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final state = context.watch<AppState>();
     final isMfa = state.authStep == 'mfa';
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-.7, -.85),
-            radius: 1.25,
-            colors: [Color(0xFFFFFFFF), AppColors.paper],
-          ),
-        ),
+      body: ColoredBox(
+        color: AppColors.paper,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -98,39 +92,32 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const FolioLogo(size: 42, showTagline: true),
-                    const SizedBox(height: 28),
+                    const FolioLogo(size: 40),
+                    const SizedBox(height: 24),
                     Text(
                       isMfa
                           ? 'Check your inbox'
                           : (_register
-                              ? 'Create your secure Folio.'
-                              : 'Your funding paperwork, finally clear.'),
-                      style: Theme.of(context).textTheme.headlineLarge,
+                              ? 'Create your account'
+                              : 'Sign in to Folio'),
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       isMfa
                           ? 'Enter the 6-digit verification code sent to ${_email.text.trim()}.'
                           : (_register
-                              ? 'One protected place for your student finance documents.'
-                              : 'Sign in to understand every letter, deadline and next step.'),
+                              ? 'Your documents, notes and revision cards, kept together.'
+                              : 'Pick up your documents, notes and revision where you left them.'),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 22),
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
+                        color: AppColors.card,
+                        borderRadius: AppRadius.cardAll,
                         border: Border.all(color: AppColors.line),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.ink.withValues(alpha: .06),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
                       ),
                       child: isMfa ? _mfa(state) : _credentials(state),
                     ),
@@ -141,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Icon(
                           Icons.lock_outline_rounded,
                           size: 14,
-                          color: AppColors.slate,
+                          color: AppColors.muted,
                         ),
                         SizedBox(width: 6),
                         Expanded(
@@ -149,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             'Your data is encrypted in transit and at rest.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.slate,
+                              color: AppColors.muted,
                             ),
                           ),
                         ),
@@ -317,7 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
           height: 56,
           textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.controlAll,
             border: Border.all(color: AppColors.line),
           ),
         ),
@@ -326,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen> {
           height: 56,
           textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.controlAll,
             border: Border.all(color: AppColors.teal, width: 2),
           ),
         ),

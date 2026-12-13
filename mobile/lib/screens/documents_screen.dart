@@ -14,16 +14,49 @@ import '../services/app_state.dart';
 import '../services/document_scanner.dart';
 import '../theme/app_theme.dart';
 import '../widgets/doc_type_badge.dart';
-import '../widgets/glass_container.dart';
+import '../widgets/folio_ui.dart';
 import '../widgets/ai_content.dart';
 import '../widgets/document_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'ask_ai_screen.dart';
 import 'document_tools_sheet.dart';
-import 'study_screen.dart';
 import 'document_reader_screen.dart';
 import 'document_metadata_editor.dart';
 
+/// The scanner and PDF tools are native, so they exist on phones and tablets.
+bool documentToolsAvailable(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return !kIsWeb &&
+      (platform == TargetPlatform.iOS || platform == TargetPlatform.android);
+}
+
+/// Opens the upload sheet. With [scan] the camera scanner starts straight away.
+void showDocumentUploadSheet(BuildContext context, {bool scan = false}) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    useSafeArea: true,
+    builder: (_) => _UploadSheet(startWithScan: scan),
+  );
+}
+
+/// Opens the on-device PDF tools. Their scan entry continues in the upload
+/// sheet, so [context] must outlive the tools sheet.
+void showDocumentToolsSheet(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder:
+        (_) =>
+            DocumentToolsSheet(onScan: () => showDocumentUploadSheet(context)),
+  );
+}
+
+/// The Library: every document in the account, searchable and filterable.
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
   @override
@@ -39,6 +72,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   String? _category;
   Timer? _searchDebounce;
   final _searchText = Expando<String>('document search text');
+
+  static const _sorts = {
+    'recent': 'Recent first',
+    'title': 'A–Z',
+    'pages': 'Most pages',
+  };
 
   void _searchChanged(String value) {
     _searchDebounce?.cancel();
@@ -57,19 +96,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   @override
   Widget build(BuildContext context) {
     context.select<AppState, List<Object?>>(
-      (s) =>
-          s.navigationIndex == 1
-              ? [
-                s.navigationIndex,
-                s.documentsLoading,
-                s.documentsError,
-                ...s.documents,
-                ...s.deletedDocs,
-                ...s.favoriteDocumentIds,
-              ]
-              : const <Object?>[],
+      (s) => [
+        s.documentsLoading,
+        s.documentsError,
+        ...s.documents,
+        ...s.deletedDocs,
+        ...s.favoriteDocumentIds,
+      ],
     );
     final state = context.read<AppState>();
+    final theme = Theme.of(context);
     // The selected document opens as its own page from MainShell.
     final query = _query.trim().toLowerCase();
     final visible =
@@ -97,51 +133,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
     final headers = <Widget>[
       Text(
-        'Your paperwork, in order.',
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      Text(
-        '${state.documents.length} documents · encrypted at rest',
-        style: Theme.of(context).textTheme.bodyMedium,
+        '${countLabel(state.documents.length, 'document')} · encrypted at rest',
+        style: theme.textTheme.bodySmall,
       ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(
-        onPressed:
-            () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const StudyScreen()),
-            ),
-        icon: const Icon(Icons.auto_stories_outlined),
-        label: const Align(
-          alignment: Alignment.centerLeft,
-          child: Text('Study from course material'),
-        ),
-      ),
-      const SizedBox(height: 16),
-      if (!kIsWeb &&
-          (Theme.of(context).platform == TargetPlatform.iOS ||
-              Theme.of(context).platform == TargetPlatform.android)) ...[
-        _DocumentToolsEntry(
-          onTap:
-              () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                useSafeArea: true,
-                backgroundColor: AppColors.paper,
-                showDragHandle: true,
-                builder:
-                    (_) => DocumentToolsSheet(
-                      onScan: () => _showUploadModal(context),
-                    ),
-              ),
-        ),
-        const SizedBox(height: 20),
-      ],
       TextField(
         controller: _search,
         onChanged: _searchChanged,
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.search),
-          hintText: 'Find a document…',
+          hintText: 'Search documents',
           suffixIcon:
               _query.isEmpty
                   ? null
@@ -156,72 +157,58 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   ),
         ),
       ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilterChip(
-          label: const Text('Needs attention'),
-          selected: _needsReview,
-          onSelected: (value) => setState(() => _needsReview = value),
-        ),
-      ),
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          FilterChip(
-            label: const Text('Favourites'),
-            selected: _favoritesOnly,
-            onSelected: (value) => setState(() => _favoritesOnly = value),
-          ),
-          DropdownButton<String>(
-            value: _sort,
-            underline: const SizedBox(),
-            items: const [
-              DropdownMenuItem(value: 'recent', child: Text('Recent first')),
-              DropdownMenuItem(value: 'title', child: Text('A–Z')),
-              DropdownMenuItem(value: 'pages', child: Text('Most pages')),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _sort = value);
-            },
-          ),
-        ],
-      ),
-      if (state.documents.isNotEmpty)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
+      const SizedBox(height: 4),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            FilterChip(
+              label: const Text('Needs attention'),
+              selected: _needsReview,
+              onSelected: (value) => setState(() => _needsReview = value),
+            ),
+            const SizedBox(width: 8),
+            FilterChip(
+              label: const Text('Favourites'),
+              selected: _favoritesOnly,
+              onSelected: (value) => setState(() => _favoritesOnly = value),
+            ),
+            for (final type
+                in (state.documents.map((d) => d.type).toSet().toList()
+                  ..sort()))
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(left: 8),
                 child: ChoiceChip(
-                  label: const Text('All categories'),
-                  selected: _category == null,
-                  onSelected: (_) => setState(() => _category = null),
+                  label: Text(type),
+                  selected: _category == type,
+                  onSelected:
+                      (selected) =>
+                          setState(() => _category = selected ? type : null),
                 ),
               ),
-              for (final type
-                  in (state.documents.map((d) => d.type).toSet().toList()
-                    ..sort()))
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(type),
-                    selected: _category == type,
-                    onSelected:
-                        (selected) =>
-                            setState(() => _category = selected ? type : null),
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
+      ),
+      if (documentToolsAvailable(context)) ...[
+        const SizedBox(height: 8),
+        FolioRowGroup(
+          children: [
+            FolioRow(
+              icon: CupertinoIcons.doc_on_doc,
+              title: 'Document tools',
+              subtitle: 'Scan, combine, extract or convert',
+              semanticLabel: 'Open document tools',
+              onTap: () => showDocumentToolsSheet(context),
+            ),
+          ],
+        ),
+      ],
       const SizedBox(height: 12),
       const DocumentUploadActivity(),
-      if (state.documentsLoading) const LinearProgressIndicator(),
+      if (state.documentsLoading) const LinearProgressIndicator(minHeight: 2),
       if (state.documentsError.isNotEmpty)
         ListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(state.documentsError),
           trailing: TextButton(
             onPressed: state.refreshDocuments,
@@ -229,108 +216,80 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           ),
         ),
       if (!state.documentsLoading && state.documents.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 40),
-          child: Text(
-            'Upload a PDF, Word document, or a clear photo to get started.',
-          ),
+        const FolioEmptyState(
+          title: 'No documents yet',
+          detail:
+              'Upload a PDF, Word document, or a clear photo to get started.',
         ),
       if (visible.isEmpty && state.documents.isNotEmpty)
         const Padding(
-          padding: EdgeInsets.all(20),
+          padding: EdgeInsets.symmetric(vertical: 16),
           child: Text('No matching documents. Try another search.'),
         ),
+      if (visible.isNotEmpty) const Divider(height: 1),
     ];
     final footer = <Widget>[
       if (state.deletedDocs.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        Text(
-          'Recently removed on this device',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 10),
-        GlassContainer(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              ...state.deletedDocs.map(
-                (d) => ListTile(
-                  leading: const Icon(
-                    CupertinoIcons.trash,
-                    color: AppColors.slate,
-                    size: 20,
-                  ),
-                  title: Text(
-                    d.title,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.slate,
-                      decoration: TextDecoration.lineThrough,
-                    ),
-                  ),
-                  trailing: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    onPressed: () async {
-                      try {
-                        await state.restoreDoc(d);
-                      } catch (error) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                error is ApiException
-                                    ? error.message
-                                    : 'The document could not be restored. Try again.',
-                              ),
+        const FolioSectionHeader('Recently removed'),
+        FolioRowGroup(
+          children: [
+            for (final d in state.deletedDocs)
+              FolioRow(
+                icon: CupertinoIcons.trash,
+                title: d.title,
+                titleStyle: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.slate,
+                  decoration: TextDecoration.lineThrough,
+                ),
+                trailing: TextButton(
+                  onPressed: () async {
+                    try {
+                      await state.restoreDoc(d);
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              error is ApiException
+                                  ? error.message
+                                  : 'The document could not be restored. Try again.',
                             ),
-                          );
-                        }
+                          ),
+                        );
                       }
-                    },
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.arrow_counterclockwise,
-                          size: 14,
-                          color: AppColors.teal,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Restore',
-                          style: TextStyle(fontSize: 13, color: AppColors.teal),
-                        ),
-                      ],
-                    ),
-                  ),
+                    }
+                  },
+                  child: const Text('Restore'),
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ],
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(
-          bottom: 8,
-        ), // elevated above glass bottom dock
-        child: FloatingActionButton.extended(
-          backgroundColor: AppColors.teal,
-          elevation: 4,
-          icon: const Icon(
-            CupertinoIcons.cloud_upload_fill,
-            color: Colors.white,
-            size: 20,
+      appBar: AppBar(
+        title: const Text('Library'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Sort documents',
+            icon: const Icon(Icons.sort),
+            initialValue: _sort,
+            onSelected: (value) => setState(() => _sort = value),
+            itemBuilder:
+                (_) => [
+                  for (final entry in _sorts.entries)
+                    PopupMenuItem(value: entry.key, child: Text(entry.value)),
+                ],
           ),
-          label: const Text(
-            'Upload',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-          ),
-          onPressed: () => _showUploadModal(context),
-        ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.upload_outlined, size: 20),
+        label: const Text('Upload'),
+        onPressed: () => showDocumentUploadSheet(context),
       ),
       body: RefreshIndicator(
         onRefresh: state.refreshDocuments,
@@ -338,167 +297,109 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           key: const PageStorageKey('document-vault-scroll'),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           itemCount: headers.length + visible.length + footer.length,
           itemBuilder: (context, index) {
             if (index < headers.length) return headers[index];
             final row = index - headers.length;
             if (row >= visible.length) return footer[row - visible.length];
             final d = visible[row];
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: GlassContainer(
-                padding: EdgeInsets.zero,
-                onTap: () => state.selectDoc(d),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.tealLight,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.doc_text,
-                          color: AppColors.teal,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              d.title,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              AiContent.plainText(d.summary),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.slate,
-                                height: 1.4,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                DocTypeBadge(type: d.type),
-                                Text(
-                                  d.status,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.slate,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip:
-                            state.favoriteDocumentIds.contains(d.id)
-                                ? 'Remove favourite'
-                                : 'Favourite document',
-                        onPressed: () => state.toggleFavoriteDocument(d.id),
-                        icon: Icon(
-                          state.favoriteDocumentIds.contains(d.id)
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: AppColors.teal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            final favorite = state.favoriteDocumentIds.contains(d.id);
+            return _DocumentRow(
+              document: d,
+              favorite: favorite,
+              onTap: () => state.selectDoc(d),
+              onFavorite: () => state.toggleFavoriteDocument(d.id),
             );
           },
         ),
       ),
     );
   }
-
-  void _showUploadModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _UploadSheet(),
-    );
-  }
 }
 
-class _DocumentToolsEntry extends StatelessWidget {
-  final VoidCallback onTap;
-  const _DocumentToolsEntry({required this.onTap});
+/// One Library entry: title, then type and status on a single line.
+class _DocumentRow extends StatelessWidget {
+  const _DocumentRow({
+    required this.document,
+    required this.favorite,
+    required this.onTap,
+    required this.onFavorite,
+  });
+  final Document document;
+  final bool favorite;
+  final VoidCallback onTap, onFavorite;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Open document tools',
-    child: GlassContainer(
-      onTap: onTap,
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.tealLight,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(CupertinoIcons.doc_on_doc, color: AppColors.teal),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final attention = document.status != 'Ready';
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 4, top: 6, bottom: 6),
+            child: Row(
               children: [
-                Text(
-                  'Document tools',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        document.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [
+                          if (document.type.trim().isNotEmpty) document.type,
+                          document.status,
+                          countLabel(document.pages, 'page'),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.3,
+                          color: attention ? AppColors.danger : AppColors.slate,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                SizedBox(height: 3),
-                Text(
-                  'Scan, combine, extract or convert',
-                  style: TextStyle(fontSize: 12, color: AppColors.slate),
+                IconButton(
+                  tooltip: favorite ? 'Remove favourite' : 'Favourite document',
+                  onPressed: onFavorite,
+                  icon: Icon(
+                    favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                    size: 22,
+                    color: favorite ? AppColors.teal : AppColors.muted,
+                  ),
                 ),
               ],
             ),
           ),
-          const Icon(
-            CupertinoIcons.chevron_right,
-            size: 16,
-            color: AppColors.slate,
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _UploadSheet extends StatefulWidget {
-  const _UploadSheet();
+  const _UploadSheet({this.startWithScan = false});
+  final bool startWithScan;
   @override
   State<_UploadSheet> createState() => _UploadSheetState();
 }
@@ -509,6 +410,16 @@ class _UploadSheetState extends State<_UploadSheet> {
   final _titleCtrl = TextEditingController();
   String _type = 'Document';
   bool _scanning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startWithScan) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scan();
+      });
+    }
+  }
 
   Future<void> _scan() async {
     setState(() => _scanning = true);
@@ -597,124 +508,111 @@ class _UploadSheetState extends State<_UploadSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: true,
-      child: SingleChildScrollView(
-        child: GlassContainer(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final chosen = _fileName != null;
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 12,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Secure Paperwork Upload',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      CupertinoIcons.xmark_circle_fill,
-                      color: AppColors.slate,
-                      size: 22,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _scanning ? null : _scan,
-                icon: const Icon(Icons.document_scanner_outlined),
-                label: Text(
-                  _scanning ? 'Opening scanner…' : 'Scan pages with camera',
+              Expanded(
+                child: Text(
+                  'Upload document',
+                  style: theme.textTheme.titleLarge,
                 ),
               ),
-              const Text(
-                'Scan up to 20 pages and review the crop before saving. Scanner availability depends on your device. Text is read on your device; originals and extracted text are uploaded for AI summaries.',
-              ),
-              const SizedBox(height: 12),
-              InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: _pickFile,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  decoration: BoxDecoration(
-                    color:
-                        _fileName != null
-                            ? AppColors.tealLight
-                            : AppColors.card.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color:
-                          _fileName != null ? AppColors.teal : AppColors.line,
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(
-                        _fileName != null
-                            ? CupertinoIcons.checkmark_seal_fill
-                            : CupertinoIcons.cloud_upload,
-                        color: AppColors.teal,
-                        size: 38,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _fileName ?? 'Tap to choose PDF or Image file',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(labelText: 'Document title'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _type,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items:
-                    documentCategories
-                        .map(
-                          (t) => DropdownMenuItem(
-                            value: t,
-                            child: Text(
-                              t,
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                onChanged: (v) => setState(() => _type = v!),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: _scanning ? null : _submit,
-                child: const Text('Upload & summarise'),
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close, size: 22),
+                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _scanning ? null : _scan,
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: Text(
+              _scanning ? 'Opening scanner…' : 'Scan pages with camera',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Scan up to 20 pages and review the crop before saving. Scanner availability depends on your device. Text is read on your device; originals and extracted text are uploaded for AI summaries.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Material(
+            color: chosen ? AppColors.tealLight : AppColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.controlAll,
+              side: BorderSide(
+                color: chosen ? AppColors.teal : AppColors.lineStrong,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _pickFile,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      chosen
+                          ? Icons.check_circle_outline
+                          : Icons.attach_file_rounded,
+                      color: chosen ? AppColors.teal : AppColors.slate,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _fileName ?? 'Choose a PDF, Word file or image',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _titleCtrl,
+            decoration: const InputDecoration(labelText: 'Document title'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _type,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items:
+                documentCategories
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .toList(),
+            onChanged: (v) => setState(() => _type = v!),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: _scanning ? null : _submit,
+            child: const Text('Upload & summarise'),
+          ),
+        ],
       ),
     );
   }
@@ -846,9 +744,7 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
     if (date == null || !mounted) return;
     state.addDeadline(doc: widget.doc, action: name, due: date);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Task saved on this device. Find it in Deadlines.'),
-      ),
+      const SnackBar(content: Text('Task saved. Find it in Deadlines.')),
     );
   }
 
@@ -869,19 +765,14 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
           s.documentUploads.any((u) => u.documentId == doc.id && u.isRunning),
     );
 
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.paper,
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(CupertinoIcons.chevron_back, size: 22),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(
-          doc.title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Document actions',
@@ -956,10 +847,11 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
       ),
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -978,7 +870,7 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
                           ),
                         ),
                     icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text('Read & save passages'),
+                    label: const Text('Read'),
                   ),
                   OutlinedButton.icon(
                     onPressed: _addTask,
@@ -1004,172 +896,102 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SizedBox(
                 width: double.infinity,
-                child: CupertinoSlidingSegmentedControl<int>(
-                  groupValue: _tabIndex,
-                  children: const {
-                    0: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Extracted Data',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    1: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Extracted text',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  },
-                  onValueChanged: (v) {
-                    if (v != null) setState(() => _tabIndex = v);
-                  },
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Summary')),
+                    ButtonSegment(value: 1, label: Text('Extracted text')),
+                  ],
+                  selected: {_tabIndex},
+                  onSelectionChanged:
+                      (value) => setState(() => _tabIndex = value.single),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Expanded(
               child:
                   _tabIndex == 0
-                      ?
-                      SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                      ? SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 DocTypeBadge(type: doc.type),
-                                const SizedBox(width: 10),
                                 Text(
-                                  '${doc.date} · ${doc.pages} pages',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.slate,
-                                  ),
+                                  [
+                                    if (doc.date.isNotEmpty) doc.date,
+                                    countLabel(doc.pages, 'page'),
+                                    doc.status,
+                                  ].join(' · '),
+                                  style: theme.textTheme.bodySmall,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 16),
-                            GlassContainer(
-                              padding: const EdgeInsets.all(18),
+                            const SizedBox(height: 12),
+                            FolioCard(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Row(
-                                    children: [
-                                      Icon(
-                                        CupertinoIcons.sparkles,
-                                        size: 16,
-                                        color: AppColors.teal,
-                                      ),
-                                      SizedBox(width: 6),
-                                      Text(
-                                        'AI Grounded Summary',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15,
-                                          color: AppColors.ink,
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    'Summary',
+                                    style: theme.textTheme.titleMedium,
                                   ),
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
                                   AiContent(text: doc.summary),
-                                  const SizedBox(height: 16),
-                                  Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.tealLight,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Icon(
-                                          CupertinoIcons.lightbulb_fill,
-                                          color: AppColors.teal,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            'Ask Folio about this document for a clearer explanation or action list.',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              height: 1.4,
-                                              color: AppColors.ink,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'Extracted Entities',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                                color: AppColors.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            GlassContainer(
-                              padding: EdgeInsets.zero,
-                              child: Column(
+                            if (doc.entities.isNotEmpty) ...[
+                              const FolioSectionHeader('Key details'),
+                              FolioRowGroup(
                                 children: [
-                                  ...doc.entities.asMap().entries.map((entry) {
-                                    final idx = entry.key;
-                                    final e = entry.value;
-                                    return Column(
-                                      children: [
-                                        ListTile(
-                                          title: Text(
-                                            e.label,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.slate,
+                                  for (final e in doc.entities)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text(
+                                              e.label,
+                                              style: theme.textTheme.bodySmall,
                                             ),
                                           ),
-                                          subtitle: Text(
-                                            e.value,
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.ink,
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            flex: 3,
+                                            child: Text(
+                                              e.value,
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                height: 1.35,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.ink,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        if (idx < doc.entities.length - 1)
-                                          const Divider(
-                                            height: 1,
-                                            indent: 16,
-                                            endIndent: 16,
-                                            color: AppColors.line,
-                                          ),
-                                      ],
-                                    );
-                                  }),
+                                        ],
+                                      ),
+                                    ),
                                 ],
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       )
@@ -1179,9 +1001,8 @@ class _DocumentDetailViewState extends State<DocumentDetailView> {
                                 ? doc.rawText
                                 : 'No extracted text is available. Check the original document.',
                         style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                          height: 1.7,
+                          fontSize: 15,
+                          height: 1.6,
                           color: AppColors.ink,
                         ),
                       ),

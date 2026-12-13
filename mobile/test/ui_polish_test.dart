@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:folio_mobile/widgets/folio_motion.dart';
-import 'package:folio_mobile/widgets/glass_container.dart';
+import 'package:folio_mobile/widgets/folio_ui.dart';
 import 'package:folio_mobile/screens/deadlines_screen.dart';
 import 'package:folio_mobile/services/app_state.dart';
 import 'package:folio_mobile/theme/app_theme.dart';
@@ -57,10 +57,7 @@ void main() {
                   body: FolioTabStack(
                     index: index,
                     children: [
-                      GlassContainer(
-                        onTap: () {},
-                        child: const Text('Press me'),
-                      ),
+                      FolioCard(onTap: () {}, child: const Text('Press me')),
                       const Text('Next'),
                     ],
                   ),
@@ -74,7 +71,19 @@ void main() {
         tester.getCenter(find.text('Press me')),
       );
       await tester.pump(const Duration(milliseconds: 150));
-      expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+      // Cards are flat surfaces: pressing one never scales or lifts it.
+      expect(find.byType(AnimatedScale), findsNothing);
+      expect(
+        tester
+            .widget<Material>(
+              find.descendant(
+                of: find.byType(FolioCard),
+                matching: find.byType(Material),
+              ),
+            )
+            .elevation,
+        0,
+      );
       await gesture.up();
       update(() => index = 1);
       await tester.pump();

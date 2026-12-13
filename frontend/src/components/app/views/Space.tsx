@@ -1,0 +1,517 @@
+"use client";
+import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import {
+  CalendarClock,
+  Download,
+  FilePlus2,
+  Files,
+  GraduationCap,
+  Layers3,
+  MoreHorizontal,
+  NotebookPen,
+  PanelRight,
+  Pencil,
+  Plus,
+  Search,
+  Target,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { dueCards, today } from "../../workspace/models";
+import { daysUntil, extractTopics, plural, spaceColor, topicMastery } from "../../workspace/study";
+import { download, studyMarkdown } from "../../workspace/exports";
+import { useApp, useSpace } from "../state";
+import {
+  Button,
+  Card,
+  Empty,
+  IconButton,
+  Input,
+  Menu,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  Meter,
+  SectionTitle,
+  Spinner,
+  cn,
+} from "../ui";
+import { DocBrowser, DocRow } from "./docs";
+import { dueLabel } from "./Today";
+
+const Loading = () => (
+  <div className="flex h-40 items-center justify-center">
+    <Spinner />
+  </div>
+);
+const Practice = dynamic(() => import("./Practice"), { ssr: false, loading: Loading });
+const Progress = dynamic(() => import("./Progress"), { ssr: false, loading: Loading });
+
+const TABS = ["overview", "library", "notes", "practice", "progress"] as const;
+type Tab = (typeof TABS)[number];
+
+export default function SpaceView() {
+  const params = useParams<{ spaceId: string; tab?: string }>();
+  const router = useRouter();
+  const app = useApp();
+  const { space, index, docs, notes, cards } = useSpace(params.spaceId);
+  const tab: Tab = (TABS as readonly string[]).includes(params.tab || "") ? (params.tab as Tab) : "overview";
+
+  if (!space)
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <Empty title="This space doesn't exist" action={<Button onClick={() => router.push("/today")}>Go to Today</Button>}>
+          It may have been deleted on another device.
+        </Empty>
+      </div>
+    );
+  const base = `/s/${space.id}`;
+  const due = dueCards(cards).length;
+  const examIn = space.examDate ? daysUntil(space.examDate) : null;
+  const newNote = () => router.push(`${base}/notes/${app.createNote(space.id)}`);
+  const unfiled = app.documents.filter((doc) => !space.documentIds.includes(doc.id));
+
+  return (
+    <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-10 sm:px-8">
+      <header className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2.5 font-display text-xl leading-tight">
+            <span className="size-3 shrink-0 rounded-full" style={{ background: spaceColor(space, index) }} />
+            <span className="truncate">{space.name}</span>
+          </h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-base text-ink-2">
+            <span>
+              {plural(docs.length, "source")} · {plural(notes.length, "note")} · {plural(cards.length, "card")}
+            </span>
+            <button
+              type="button"
+              onClick={() => app.setDialog({ type: "exam", space })}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 text-sm",
+                examIn !== null && examIn >= 0 ? "bg-amber-soft font-medium text-amber" : "text-ink-3 hover:text-ink",
+              )}
+            >
+              <GraduationCap size={13} />
+              {examIn === null
+                ? "Set exam date"
+                : examIn < 0
+                  ? "Exam passed"
+                  : examIn === 0
+                    ? "Exam today"
+                    : `Exam in ${plural(examIn, "day")}`}
+            </button>
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={newNote}>
+            <NotebookPen size={15} />
+            New note
+          </Button>
+          <Button variant="primary" onClick={() => app.setDialog({ type: "upload", spaceId: space.id })}>
+            <Upload size={15} />
+            Add source
+          </Button>
+          <Menu
+            trigger={
+              <IconButton label="Space options" size="md" className="border border-line-strong">
+                <MoreHorizontal size={16} />
+              </IconButton>
+            }
+          >
+            <MenuItem icon={<Pencil size={15} />} onSelect={() => app.setDialog({ type: "space", space })}>
+              Rename or recolour
+            </MenuItem>
+            <MenuItem icon={<GraduationCap size={15} />} onSelect={() => app.setDialog({ type: "exam", space })}>
+              Exam date and revision plan
+            </MenuItem>
+            <MenuItem
+              icon={<Download size={15} />}
+              disabled={!notes.length && !cards.length}
+              onSelect={() =>
+                download(
+                  new Blob([studyMarkdown(space.name, notes, cards)], { type: "text/markdown" }),
+                  `${space.name} notes.md`,
+                )
+              }
+            >
+              Export notes and cards
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem danger icon={<Trash2 size={15} />} onSelect={() => app.setDialog({ type: "delete-space", space })}>
+              Delete space
+            </MenuItem>
+          </Menu>
+        </div>
+      </header>
+
+      <nav aria-label="Space sections" className="mt-4 mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
+        {TABS.map((item) => (
+          <Link
+            key={item}
+            href={item === "overview" ? base : `${base}/${item}`}
+            aria-current={tab === item ? "page" : undefined}
+            className={cn(
+              "flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-base capitalize transition-colors",
+              tab === item ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
+            )}
+          >
+            {item}
+            {item === "practice" && due > 0 && (
+              <span className="rounded-full bg-accent-soft px-1.5 text-xs font-medium text-accent tabular-nums">{due}</span>
+            )}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "overview" && <Overview spaceId={space.id} newNote={newNote} />}
+      {tab === "library" && (
+        <div>
+          {unfiled.length > 0 && (
+            <div className="mb-3 flex justify-end">
+              <Menu
+                trigger={
+                  <Button size="sm">
+                    <FilePlus2 size={14} />
+                    Add from library
+                  </Button>
+                }
+              >
+                <MenuLabel>Not in this space yet</MenuLabel>
+                <div className="scroll-area max-h-72 max-w-80">
+                  {unfiled.slice(0, 40).map((doc) => (
+                    <MenuItem key={doc.id} onSelect={() => app.fileToSpace(doc.id, space.id)}>
+                      {doc.title}
+                    </MenuItem>
+                  ))}
+                </div>
+              </Menu>
+            </div>
+          )}
+          <DocBrowser
+            docs={docs}
+            storageKey="space"
+            empty={
+              <Empty
+                icon={<Files size={18} />}
+                title="No sources in this space yet"
+                action={
+                  <Button variant="primary" onClick={() => app.setDialog({ type: "upload", spaceId: space.id })}>
+                    <Upload size={15} />
+                    Add a source
+                  </Button>
+                }
+              >
+                Add lecture slides, readings and past papers. Drop files anywhere on this page, or drag a document
+                from the library onto this space in the sidebar.
+              </Empty>
+            }
+          />
+        </div>
+      )}
+      {tab === "notes" && <Notes spaceId={space.id} newNote={newNote} />}
+      {tab === "practice" && <Practice spaceId={space.id} />}
+      {tab === "progress" && <Progress spaceId={space.id} />}
+    </div>
+  );
+}
+
+function Overview({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
+  const app = useApp();
+  const router = useRouter();
+  const { space, docs, notes, cards, quizzes } = useSpace(spaceId);
+  const base = `/s/${spaceId}`;
+  const due = dueCards(cards).length;
+  const mastery = useMemo(() => topicMastery(extractTopics(docs), quizzes), [docs, quizzes]);
+  const practised = mastery.filter((item) => item.score !== null).sort((a, b) => (a.score || 0) - (b.score || 0));
+  const tasks = app.data.tasks
+    .filter(
+      (task) =>
+        !task.completed &&
+        (task.spaceId === spaceId || (task.documentId && space?.documentIds.includes(task.documentId))),
+    )
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const recentNotes = notes
+    .slice()
+    .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
+    .slice(0, 4);
+
+  if (!docs.length && !notes.length)
+    return (
+      <Empty
+        icon={<Files size={18} />}
+        title="Start by adding what you're studying from"
+        action={
+          <>
+            <Button variant="primary" onClick={() => app.setDialog({ type: "upload", spaceId })}>
+              <Upload size={15} />
+              Add a source
+            </Button>
+            <Button onClick={newNote}>
+              <NotebookPen size={15} />
+              Write a note
+            </Button>
+          </>
+        }
+      >
+        Lecture slides, a course outline, readings or a past paper. Folio reads them so you can search, quote, ask
+        questions and generate practice.
+      </Empty>
+    );
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-6">
+        <section>
+          <SectionTitle>Next up</SectionTitle>
+          <Card>
+            <ul className="divide-y divide-line">
+              <li className="flex items-center gap-3 px-3 py-2.5">
+                <span className="flex size-7 items-center justify-center rounded-sm bg-accent-soft text-accent">
+                  <Layers3 size={15} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-medium">
+                    {due ? `${plural(due, "card")} due for review` : cards.length ? "No cards due" : "No revision cards yet"}
+                  </p>
+                  <p className="text-sm text-ink-2">
+                    {cards.length
+                      ? "Cards come back just before you'd forget them."
+                      : "Save quiz questions or passages as cards to build a deck."}
+                  </p>
+                </div>
+                <Button size="sm" variant={due ? "primary" : "secondary"} onClick={() => router.push(`${base}/practice${due ? "#review" : ""}`)}>
+                  {due ? "Review" : "Practice"}
+                </Button>
+              </li>
+              {practised[0] && practised[0].score! < 70 && (
+                <li className="flex items-center gap-3 px-3 py-2.5">
+                  <span className="flex size-7 items-center justify-center rounded-sm bg-subtle text-ink-2">
+                    <Target size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-medium">Weakest topic: {practised[0].topic}</p>
+                    <p className="text-sm text-ink-2">
+                      {practised[0].score}% over {plural(practised[0].answered, "answer")}
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => router.push(`${base}/progress`)}>
+                    See topics
+                  </Button>
+                </li>
+              )}
+              {tasks.slice(0, 3).map((task) => (
+                <li key={task.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <span
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-sm",
+                      task.due <= today() ? "bg-amber-soft text-amber" : "bg-subtle text-ink-2",
+                    )}
+                  >
+                    <CalendarClock size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-medium">{task.title}</p>
+                    <p className={cn("text-sm", task.due <= today() ? "font-medium text-amber" : "text-ink-2")}>
+                      {dueLabel(task.due)}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => app.setDialog({ type: "task", task })}>
+                    Edit
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
+
+        <section>
+          <SectionTitle
+            action={
+              <Link href={`${base}/library`} className="text-sm text-ink-2 hover:text-ink">
+                All sources
+              </Link>
+            }
+          >
+            Sources
+          </SectionTitle>
+          {docs.length ? (
+            <ul className="rounded-md border border-line bg-surface">
+              {docs.slice(0, 6).map((doc) => (
+                <DocRow key={doc.id} doc={doc} compact />
+              ))}
+            </ul>
+          ) : (
+            <button
+              type="button"
+              onClick={() => app.setDialog({ type: "upload", spaceId })}
+              className="w-full rounded-md border border-dashed border-line-strong px-4 py-5 text-left text-sm text-ink-2 hover:border-accent"
+            >
+              <span className="font-medium text-ink">Add a source</span> to search it, quote it and practise from it.
+            </button>
+          )}
+        </section>
+      </div>
+
+      <aside className="flex flex-col gap-6">
+        <section>
+          <SectionTitle
+            action={
+              <IconButton label="New note" onClick={newNote}>
+                <Plus size={15} />
+              </IconButton>
+            }
+          >
+            Recent notes
+          </SectionTitle>
+          {recentNotes.length ? (
+            <Card className="divide-y divide-line">
+              {recentNotes.map((note) => (
+                <div key={note.id} className="group flex items-start gap-1 px-3 py-2.5">
+                  <Link href={`${base}/notes/${note.id}`} className="min-w-0 flex-1">
+                    <p className="truncate text-base font-medium group-hover:text-accent">{note.title || "Untitled"}</p>
+                    <p className="clamp-2 text-sm text-ink-2">{preview(note.text) || "Empty note"}</p>
+                  </Link>
+                  <IconButton
+                    label="Open beside"
+                    className="opacity-0 group-hover:opacity-100"
+                    onClick={() => app.setPeek({ kind: "note", id: note.id })}
+                  >
+                    <PanelRight size={14} />
+                  </IconButton>
+                </div>
+              ))}
+            </Card>
+          ) : (
+            <p className="rounded-md border border-dashed border-line-strong px-3 py-4 text-sm text-ink-2">
+              Notes you write for this course appear here.
+            </p>
+          )}
+        </section>
+        <section>
+          <SectionTitle
+            action={
+              <Link href={`${base}/progress`} className="text-sm text-ink-2 hover:text-ink">
+                Progress
+              </Link>
+            }
+          >
+            Topics
+          </SectionTitle>
+          {mastery.length ? (
+            <Card className="divide-y divide-line">
+              {mastery.slice(0, 6).map((item) => (
+                <div key={`${item.documentId}:${item.topic}`} className="px-3 py-2.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate text-base">{item.topic}</span>
+                    <span className="text-xs text-ink-3 tabular-nums">
+                      {item.score === null ? "Not practised" : `${item.score}%`}
+                    </span>
+                  </div>
+                  <Meter
+                    value={item.score ?? 0}
+                    tone={item.score !== null && item.score < 50 ? "danger" : item.score !== null && item.score < 70 ? "amber" : "accent"}
+                    className="mt-1.5"
+                  />
+                </div>
+              ))}
+            </Card>
+          ) : (
+            <p className="rounded-md border border-dashed border-line-strong px-3 py-4 text-sm text-ink-2">
+              Topics are read from the headings in your sources.
+            </p>
+          )}
+        </section>
+      </aside>
+    </div>
+  );
+}
+
+const preview = (text: string) =>
+  text
+    .replace(/[#>*_`[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 220);
+
+function Notes({ spaceId, newNote }: { spaceId: string; newNote: () => void }) {
+  const app = useApp();
+  const { notes } = useSpace(spaceId);
+  const [query, setQuery] = useState("");
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return notes
+      .filter((note) => !needle || note.title.toLowerCase().includes(needle) || note.text.toLowerCase().includes(needle))
+      .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+  }, [notes, query]);
+
+  if (!notes.length)
+    return (
+      <Empty
+        icon={<NotebookPen size={18} />}
+        title="No notes yet"
+        action={
+          <Button variant="primary" onClick={newNote}>
+            <Plus size={15} />
+            New note
+          </Button>
+        }
+      >
+        Write in blocks, start from a lecture or Cornell template, and pull passages in from your sources with
+        their page links.
+      </Empty>
+    );
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2">
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3" />
+          <Input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search notes"
+            aria-label="Search notes"
+            className="h-8 pl-8 text-sm"
+          />
+        </div>
+        <span className="flex-1" />
+        <Button size="sm" variant="primary" onClick={newNote}>
+          <Plus size={14} />
+          New note
+        </Button>
+      </div>
+      {shown.length ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+          {shown.map((note) => (
+            <article
+              key={note.id}
+              className="group relative flex h-40 flex-col rounded-md border border-line bg-surface p-3.5 transition-colors hover:border-line-strong"
+            >
+              <Link href={`/s/${spaceId}/notes/${note.id}`} className="flex min-h-0 flex-1 flex-col">
+                <h3 className="truncate text-base font-semibold">{note.title || "Untitled"}</h3>
+                <p className="clamp-3 mt-1 text-sm leading-5 text-ink-2">{preview(note.text) || "Empty note"}</p>
+                <span className="mt-auto truncate pt-2 text-xs text-ink-3">
+                  {new Date(note.updatedAt || note.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                  {note.documentId ? ` · ${note.documentTitle}` : ""}
+                </span>
+              </Link>
+              <IconButton
+                label="Open beside"
+                className="absolute top-2 right-2 border border-line bg-surface opacity-0 group-hover:opacity-100"
+                onClick={() => app.setPeek({ kind: "note", id: note.id })}
+              >
+                <PanelRight size={14} />
+              </IconButton>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-md border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-2">
+          No notes match that search.
+        </p>
+      )}
+    </div>
+  );
+}
